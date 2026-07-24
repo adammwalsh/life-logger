@@ -3,11 +3,6 @@
    PART 1
    Core State / Input / Combo Engine
 ============================================================ */
-document.addEventListener("DOMContentLoaded", () => {
-
-    // EVERYTHING currently in your JS file goes here
-
-
 window.onerror = function(message, source, line, column){
 
     document.body.insertAdjacentHTML(
@@ -32,6 +27,11 @@ window.onerror = function(message, source, line, column){
     );
 
 };
+
+
+document.addEventListener("DOMContentLoaded", () => {
+
+    // EVERYTHING currently in your JS file goes here
 
 
 const DEFAULT_STATE = {
