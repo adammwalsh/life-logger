@@ -404,6 +404,7 @@ function finishGame(winner, loser){
 
 function nextGame(){
 
+    // Clear combo timers
     clearTimeout(combo.top.timer);
     clearTimeout(combo.bottom.timer);
 
@@ -416,25 +417,32 @@ function nextGame(){
     combo.top.startLife = null;
     combo.bottom.startLife = null;
 
+
+    // Reset life
     state.players.top.life = state.startingLife;
     state.players.bottom.life = state.startingLife;
 
+
+    // Clear journal
     state.players.top.journal = [];
     state.players.bottom.journal = [];
 
+
+    // Reset timer completely
     state.timer = {
-
-        running: false,
-        elapsed: 0,
-        startTime: null
-
+        running:false,
+        elapsed:0,
+        startTime:null
     };
 
+
+    // Clear undo history
+    lastState = null;
+
+
+    // Clear combo visuals
     const topBubble = document.getElementById("top-combo");
     const bottomBubble = document.getElementById("bottom-combo");
-
-    topBubble.getAnimations().forEach(a => a.cancel());
-    bottomBubble.getAnimations().forEach(a => a.cancel());
 
     topBubble.textContent = "";
     bottomBubble.textContent = "";
@@ -442,16 +450,12 @@ function nextGame(){
     topBubble.style.opacity = 0;
     bottomBubble.style.opacity = 0;
 
-    topBubble.style.transform = "translate(-50%,-50%)";
-    bottomBubble.style.transform = "translate(-50%,-50%)";
 
-    document.getElementById("top-journal").innerHTML = "";
-    document.getElementById("bottom-journal").innerHTML = "";
-
+    // Hide winner screen
     gameOver.classList.add("hidden");
 
-    saveState();
 
+    saveState();
     render();
 
 }
@@ -460,30 +464,39 @@ function nextGame(){
 
 function undoGame(){
 
-    if(lastState){
-
-        state = JSON.parse(lastState);
-
+    if(!lastState){
+        return;
     }
 
 
+    state = JSON.parse(lastState);
+
+
+    // Clear winner screen
     gameOver.classList.add("hidden");
-combo.top.amount = 0;
-combo.bottom.amount = 0;
 
-combo.top.startLife = null;
-combo.bottom.startLife = null;
 
-clearTimeout(combo.top.timer);
-clearTimeout(combo.bottom.timer);
+    // Clear combo state
+    combo.top.amount = 0;
+    combo.bottom.amount = 0;
 
-document.getElementById("top-combo").textContent = "";
-document.getElementById("bottom-combo").textContent = "";
+    combo.top.startLife = null;
+    combo.bottom.startLife = null;
 
-document.getElementById("top-combo").style.opacity = 0;
-document.getElementById("bottom-combo").style.opacity = 0;
+
+    clearTimeout(combo.top.timer);
+    clearTimeout(combo.bottom.timer);
+
+
+    // Clear floating bubbles
+    document.getElementById("top-combo").textContent="";
+    document.getElementById("bottom-combo").textContent="";
+
+    document.getElementById("top-combo").style.opacity=0;
+    document.getElementById("bottom-combo").style.opacity=0;
+
+
     saveState();
-
     render();
 
 }
@@ -864,13 +877,7 @@ function updateSettingsLife(amount){
     alert(`Starting life set to ${amount}`);
 
 }
-setInterval(() => {
 
-    if (state.timer.running) {
-        updateTimer();
-    }
-
-}, 1000);
 // Register PWA Service Worker
 
 if ("serviceWorker" in navigator) {
@@ -880,3 +887,10 @@ if ("serviceWorker" in navigator) {
     });
 } 
 });
+setInterval(() => {
+
+    if (state.timer.running) {
+        updateTimer();
+    }
+
+}, 1000);
