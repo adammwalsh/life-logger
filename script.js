@@ -3,11 +3,6 @@
    PART 1
    Core State / Input / Combo Engine
 ============================================================ */
-alert("JS FILE STARTED");
-window.onerror = function(message,line,column){
-    alert(message + "\nLine:" + line);
-};
-
 
 document.addEventListener("DOMContentLoaded", () => {
 
@@ -633,32 +628,28 @@ let isAnimating = false;
 
 // Wait for DOM to be ready, then set up nav and settings
 function setupUI() {
-    alert("2");
-   const navButtons = document.querySelectorAll("nav button");
+
+    const navButtons = document.querySelectorAll("nav button");
     
     if (navButtons.length === 0) {
         console.error("Navigation buttons not found!");
         return;
-       alert("3");
     }
-    
-    // Setup navigation
+
     navButtons.forEach(button => {
         button.onclick = (e) => {
             e.preventDefault();
+
             if (!isAnimating) {
                 navigateTo(button.dataset.page);
             }
         };
     });
-    
-    // Initialize first page as active
+
     document.querySelector('nav button[data-page="game"]').classList.add("active");
-    
-    // Setup settings buttons
+
     setupSettingsButtons();
 }
-
 function setupSettingsButtons() {
 
     document.getElementById("life-20")?.addEventListener("click", () => updateSettingsLife(20));
