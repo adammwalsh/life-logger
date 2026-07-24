@@ -84,7 +84,9 @@ const timer = document.getElementById("timer");
 const gameOver = document.getElementById("game-over");
 const winnerText = document.getElementById("winner-text");
 const finalTime = document.getElementById("final-time");
-
+if(!topPlayer || !bottomPlayer){
+    throw new Error("Missing player elements: #sydney or #adam");
+}
 
 /* ============================================================
    Floating Combo State
@@ -633,7 +635,8 @@ function loadState(){
 }
 // ============= NAVIGATION & SETTINGS =============
 
-const pages = {
+let pages = {};
+   pages = {
     game: document.getElementById("game-screen"),
     season: document.getElementById("season-screen"),
     history: document.getElementById("history-screen"),
