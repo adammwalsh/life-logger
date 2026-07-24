@@ -592,24 +592,68 @@ function loadState(){
 
         const loaded = JSON.parse(saved);
 
-        return {
-            ...DEFAULT_STATE,
-            ...loaded,
-            players:{
-                top:{
-                    ...DEFAULT_STATE.players.top,
-                    ...loaded.players?.top
-                },
-                bottom:{
-                    ...DEFAULT_STATE.players.bottom,
-                    ...loaded.players?.bottom
-                }
+        const newState = JSON.parse(JSON.stringify(DEFAULT_STATE));
+
+        // Restore starting life
+        if(loaded.startingLife){
+            newState.startingLife = Number(loaded.startingLife);
+        }
+
+        // Restore player names/stats
+        if(loaded.players){
+
+            if(loaded.players.top){
+
+                newState.players.top.name =
+                    loaded.players.top.name || newState.players.top.name;
+
+                newState.players.top.wins =
+                    Number(loaded.players.top.wins) || 0;
+
+                newState.players.top.losses =
+                    Number(loaded.players.top.losses) || 0;
+
             }
+
+            if(loaded.players.bottom){
+
+                newState.players.bottom.name =
+                    loaded.players.bottom.name || newState.players.bottom.name;
+
+                newState.players.bottom.wins =
+                    Number(loaded.players.bottom.wins) || 0;
+
+                newState.players.bottom.losses =
+                    Number(loaded.players.bottom.losses) || 0;
+
+            }
+
+        }
+
+        // Restore history
+        if(Array.isArray(loaded.games)){
+            newState.games = loaded.games;
+        }
+
+        // Always reset active game state on reload
+        newState.players.top.life = newState.startingLife;
+        newState.players.bottom.life = newState.startingLife;
+
+        newState.players.top.journal = [];
+        newState.players.bottom.journal = [];
+
+        newState.timer = {
+            running:false,
+            elapsed:0,
+            startTime:null
         };
+
+        return newState;
+
 
     }catch(err){
 
-        console.warn("Corrupted save detected. Resetting.");
+        console.warn("Save file corrupted. Resetting.");
 
         localStorage.removeItem("lifeLedger");
 
