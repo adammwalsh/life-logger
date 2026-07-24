@@ -702,11 +702,11 @@ function setupUI() {
 }
 function setupSettingsButtons() {
 
-    document.getElementById("new-game")
-        ?.addEventListener("click", nextGame);
+    document.getElementById("new-game").onclick = nextGame;
 
-    document.getElementById("undo")
-        ?.addEventListener("click", undoGame);
+document.getElementById("undo-button").onclick = undoGame;
+
+document.getElementById("next-game-button").onclick = nextGame;
 
     document.getElementById("life-20")
         ?.addEventListener("click", () => updateSettingsLife(20));
