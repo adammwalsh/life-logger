@@ -701,57 +701,61 @@ function setupUI() {
     setupSettingsButtons();
 }
 function setupSettingsButtons() {
-   document.getElementById("new-game")
-.addEventListener("click", nextGame);
 
-document.getElementById("undo")
-.addEventListener("click", undoGame);
-    document.getElementById("life-20")?.addEventListener("click", () => updateSettingsLife(20));
-    document.getElementById("life-30")?.addEventListener("click", () => updateSettingsLife(30));
-    document.getElementById("life-40")?.addEventListener("click", () => updateSettingsLife(40));
+    document.getElementById("new-game")
+        ?.addEventListener("click", nextGame);
 
-    });
+    document.getElementById("undo")
+        ?.addEventListener("click", undoGame);
 
-    document.getElementById("reset-season")?.addEventListener("click", () => {
+    document.getElementById("life-20")
+        ?.addEventListener("click", () => updateSettingsLife(20));
 
-        if (!confirm("Reset season?")) return;
+    document.getElementById("life-30")
+        ?.addEventListener("click", () => updateSettingsLife(30));
 
-        state.players.top.wins = 0;
-        state.players.top.losses = 0;
-        state.players.bottom.wins = 0;
-        state.players.bottom.losses = 0;
+    document.getElementById("life-40")
+        ?.addEventListener("click", () => updateSettingsLife(40));
 
-        saveState();
-        updateSeason();
 
-    });
+    document.getElementById("reset-season")
+        ?.addEventListener("click", () => {
 
-    document.getElementById("clear-history")?.addEventListener("click", () => {
+            if (!confirm("Reset season?")) return;
 
-        if (!confirm("Clear history?")) return;
+            state.players.top.wins = 0;
+            state.players.top.losses = 0;
+            state.players.bottom.wins = 0;
+            state.players.bottom.losses = 0;
 
-        state.games = [];
-        saveState();
-        updateHistory();
+            saveState();
+            updateSeason();
 
-    });
+        });
 
-    document.getElementById("reset-all")?.addEventListener("click", () => {
 
-        if (!confirm("Erase everything?")) return;
+    document.getElementById("clear-history")
+        ?.addEventListener("click", () => {
 
-        localStorage.removeItem("lifeLedger");
-        location.reload();
+            if (!confirm("Clear history?")) return;
 
-    });
+            state.games = [];
+            saveState();
+            updateHistory();
 
-}
+        });
 
-// Call setup when DOM is ready
-if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', setupUI);
-} else {
-    setupUI();
+
+    document.getElementById("reset-all")
+        ?.addEventListener("click", () => {
+
+            if (!confirm("Erase everything?")) return;
+
+            localStorage.removeItem("lifeLedger");
+            location.reload();
+
+        });
+
 }
 
 function navigateTo(newPage) {
@@ -927,15 +931,22 @@ if ("serviceWorker" in navigator) {
     .then(() => {
         console.log("Life Ledger is ready offline");
     });
-} 
-});
+}
+
+
 window.nextGame = nextGame;
 window.undoGame = undoGame;
 window.editSeason = editSeason;
+
+
 setInterval(() => {
 
     if (state.timer.running) {
         updateTimer();
     }
+
+},1000);
+
+});
 
 }, 1000);
