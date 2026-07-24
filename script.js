@@ -3,29 +3,8 @@
    PART 1
    Core State / Input / Combo Engine
 ============================================================ */
-window.onerror = function(message, source, line, column){
-
-    document.body.insertAdjacentHTML(
-        "afterbegin",
-        `
-        <div style="
-            position:fixed;
-            top:0;
-            left:0;
-            right:0;
-            background:red;
-            color:white;
-            padding:20px;
-            z-index:99999;
-            font-size:18px;
-            ">
-            ERROR:<br>
-            ${message}<br>
-            Line: ${line}:${column}
-        </div>
-        `
-    );
-
+window.onerror = function(message,line,column){
+    alert(message + "\nLine:" + line);
 };
 
 
@@ -581,7 +560,7 @@ function gameOverVisible(){
 
 function saveState(){
 
-    const save = structuredClone(state);
+    const save = JSON.parse(JSON.stringify(state));
 
     save.players.top.journal = [];
     save.players.bottom.journal = [];
@@ -898,11 +877,11 @@ function updateSettingsLife(amount){
 }
 
 // Register PWA Service Worker
-
+/*
 if ("serviceWorker" in navigator) {
     navigator.serviceWorker.register("./service-worker.js")
     .then(() => {
         console.log("Life Ledger is ready offline");
     });
-}
+} */
 });
