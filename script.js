@@ -704,77 +704,126 @@ function setupSettingsButtons() {
 
     const newGame = document.getElementById("new-game");
     if (newGame) {
-        newGame.onclick = nextGame;
+        newGame.onclick = function(){
+
+            const life = prompt(
+                "Starting life?",
+                state.startingLife
+            );
+
+            if(life === null) return;
+
+            const amount = Number(life);
+
+            if(!amount || amount < 1){
+                alert("Enter a valid life total");
+                return;
+            }
+
+            state.startingLife = amount;
+
+            nextGame();
+
+            state.players.top.life = amount;
+            state.players.bottom.life = amount;
+
+            saveState();
+            render();
+
+        };
     }
 
+
     const undoButton = document.getElementById("undo-button");
-    if (undoButton) {
+
+    if(undoButton){
         undoButton.onclick = undoGame;
     }
 
+
     const nextButton = document.getElementById("next-game-button");
-    if (nextButton) {
+
+    if(nextButton){
         nextButton.onclick = nextGame;
     }
 
+
     const life20 = document.getElementById("life-20");
-    if (life20) {
-        life20.onclick = function() {
-            updateSettingsLife(20);
-        };
+
+    if(life20){
+        life20.onclick = () => updateSettingsLife(20);
     }
+
 
     const life30 = document.getElementById("life-30");
-    if (life30) {
-        life30.onclick = function() {
-            updateSettingsLife(30);
-        };
+
+    if(life30){
+        life30.onclick = () => updateSettingsLife(30);
     }
+
 
     const life40 = document.getElementById("life-40");
-    if (life40) {
-        life40.onclick = function() {
-            updateSettingsLife(40);
-        };
+
+    if(life40){
+        life40.onclick = () => updateSettingsLife(40);
     }
 
-    const resetSeason = document.getElementById("reset-season");
-    if (resetSeason) {
-        resetSeason.onclick = function() {
 
-            if (!confirm("Reset season?")) return;
+    const resetSeason = document.getElementById("reset-season");
+
+    if(resetSeason){
+
+        resetSeason.onclick = () => {
+
+            if(!confirm("Reset season?")) return;
 
             state.players.top.wins = 0;
             state.players.top.losses = 0;
+
             state.players.bottom.wins = 0;
             state.players.bottom.losses = 0;
 
             saveState();
             updateSeason();
+
         };
+
     }
+
 
     const clearHistory = document.getElementById("clear-history");
-    if (clearHistory) {
-        clearHistory.onclick = function() {
 
-            if (!confirm("Clear history?")) return;
+    if(clearHistory){
+
+        clearHistory.onclick = () => {
+
+            if(!confirm("Clear history?")) return;
 
             state.games = [];
+
             saveState();
+
             updateHistory();
+
         };
+
     }
 
-    const resetAll = document.getElementById("reset-all");
-    if (resetAll) {
-        resetAll.onclick = function() {
 
-            if (!confirm("Erase everything?")) return;
+    const resetAll = document.getElementById("reset-all");
+
+    if(resetAll){
+
+        resetAll.onclick = () => {
+
+            if(!confirm("Erase everything?")) return;
 
             localStorage.removeItem("lifeLedger");
+
             location.reload();
+
         };
+
     }
 
 }
@@ -951,8 +1000,76 @@ if ("serviceWorker" in navigator) {
     .then(() => {
         console.log("Life Ledger is ready offline");
     });
+   
 }
 
+function openNewGameModal(){
+
+    document
+        .getElementById("new-game-modal")
+        .classList.remove("hidden");
+
+}
+
+
+function closeNewGameModal(){
+
+    document
+        .getElementById("new-game-modal")
+        .classList.add("hidden");
+
+}
+
+
+function startNewGame(){
+
+    const amount = Number(
+        document.getElementById("starting-life-input").value
+    ) || 20;
+
+
+    clearTimeout(combo.top.timer);
+    clearTimeout(combo.bottom.timer);
+
+
+    combo.top.amount = 0;
+    combo.bottom.amount = 0;
+
+    combo.top.startLife = null;
+    combo.bottom.startLife = null;
+
+
+    state.startingLife = amount;
+
+
+    state.players.top.life = amount;
+    state.players.bottom.life = amount;
+
+
+    state.players.top.journal = [];
+    state.players.bottom.journal = [];
+
+
+    state.timer = {
+        running:true,
+        elapsed:0,
+        startTime:Date.now()
+    };
+
+
+    lastState = null;
+
+
+    gameOver.classList.add("hidden");
+
+
+    saveState();
+    render();
+
+
+    closeNewGameModal();
+
+}
 
 window.nextGame = nextGame;
 window.undoGame = undoGame;
