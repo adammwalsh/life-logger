@@ -511,16 +511,14 @@ function updateTimer(){
 
     if(state.timer.running){
 
-        state.timer.elapsed =
-        Math.floor(
-            (Date.now()-state.timer.startTime)/1000
+        state.timer.elapsed = Math.floor(
+            (Date.now() - state.timer.startTime) / 1000
         );
 
     }
 
-
     timer.textContent =
-    "⏱ " + formatTime(state.timer.elapsed);
+        "⏱ " + formatTime(state.timer.elapsed);
 
 }
 
@@ -866,13 +864,19 @@ function updateSettingsLife(amount){
     alert(`Starting life set to ${amount}`);
 
 }
+setInterval(() => {
 
+    if (state.timer.running) {
+        updateTimer();
+    }
+
+}, 1000);
 // Register PWA Service Worker
-/*
+
 if ("serviceWorker" in navigator) {
     navigator.serviceWorker.register("./service-worker.js")
     .then(() => {
         console.log("Life Ledger is ready offline");
     });
-} */
+} 
 });
