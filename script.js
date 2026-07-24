@@ -3,6 +3,7 @@
    PART 1
    Core State / Input / Combo Engine
 ============================================================ */
+alert("JS FILE STARTED");
 window.onerror = function(message,line,column){
     alert(message + "\nLine:" + line);
 };
