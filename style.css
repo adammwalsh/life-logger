@@ -562,3 +562,41 @@ nav button.active {
         transform .25s ease;
 
 }
+#new-game-modal {
+
+    position: fixed;
+    inset:0;
+    background:rgba(0,0,0,.65);
+
+    display:flex;
+    align-items:center;
+    justify-content:center;
+
+    z-index:1000;
+
+}
+
+
+#new-game-modal.hidden{
+    display:none;
+}
+
+
+#new-game-modal .modal{
+
+    background:#111827;
+    padding:25px;
+    border-radius:20px;
+    text-align:center;
+
+}
+
+
+#starting-life-input{
+
+    width:100px;
+    font-size:24px;
+    text-align:center;
+    margin:15px;
+
+}
