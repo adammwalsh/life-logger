@@ -931,6 +931,9 @@ if ("serviceWorker" in navigator) {
     });
 } 
 });
+window.nextGame = nextGame;
+window.undoGame = undoGame;
+window.editSeason = editSeason;
 setInterval(() => {
 
     if (state.timer.running) {
