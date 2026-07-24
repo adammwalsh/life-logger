@@ -171,11 +171,6 @@ bottomPlayer.addEventListener("click",e=>{
 
 });
 
-alert(
-"Tap controls reached\n" +
-"Top: " + (topPlayer ? "FOUND" : "MISSING") +
-"\nBottom: " + (bottomPlayer ? "FOUND" : "MISSING")
-);
 /* ============================================================
    Combo Bubble
 ============================================================ */
