@@ -958,7 +958,8 @@ window.nextGame = nextGame;
 window.undoGame = undoGame;
 window.editSeason = editSeason;
 
-
+setupUI();
+   
 setInterval(() => {
 
     if (state.timer.running) {
