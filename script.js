@@ -702,24 +702,45 @@ function setupUI() {
 }
 function setupSettingsButtons() {
 
-    document.getElementById("new-game").onclick = nextGame;
+    const newGame = document.getElementById("new-game");
+    if (newGame) {
+        newGame.onclick = nextGame;
+    }
 
-document.getElementById("undo-button").onclick = undoGame;
+    const undoButton = document.getElementById("undo-button");
+    if (undoButton) {
+        undoButton.onclick = undoGame;
+    }
 
-document.getElementById("next-game-button").onclick = nextGame;
+    const nextButton = document.getElementById("next-game-button");
+    if (nextButton) {
+        nextButton.onclick = nextGame;
+    }
 
-    document.getElementById("life-20")
-        ?.addEventListener("click", () => updateSettingsLife(20));
+    const life20 = document.getElementById("life-20");
+    if (life20) {
+        life20.onclick = function() {
+            updateSettingsLife(20);
+        };
+    }
 
-    document.getElementById("life-30")
-        ?.addEventListener("click", () => updateSettingsLife(30));
+    const life30 = document.getElementById("life-30");
+    if (life30) {
+        life30.onclick = function() {
+            updateSettingsLife(30);
+        };
+    }
 
-    document.getElementById("life-40")
-        ?.addEventListener("click", () => updateSettingsLife(40));
+    const life40 = document.getElementById("life-40");
+    if (life40) {
+        life40.onclick = function() {
+            updateSettingsLife(40);
+        };
+    }
 
-
-    document.getElementById("reset-season")
-        ?.addEventListener("click", () => {
+    const resetSeason = document.getElementById("reset-season");
+    if (resetSeason) {
+        resetSeason.onclick = function() {
 
             if (!confirm("Reset season?")) return;
 
@@ -730,34 +751,33 @@ document.getElementById("next-game-button").onclick = nextGame;
 
             saveState();
             updateSeason();
+        };
+    }
 
-        });
-
-
-    document.getElementById("clear-history")
-        ?.addEventListener("click", () => {
+    const clearHistory = document.getElementById("clear-history");
+    if (clearHistory) {
+        clearHistory.onclick = function() {
 
             if (!confirm("Clear history?")) return;
 
             state.games = [];
             saveState();
             updateHistory();
+        };
+    }
 
-        });
-
-
-    document.getElementById("reset-all")
-        ?.addEventListener("click", () => {
+    const resetAll = document.getElementById("reset-all");
+    if (resetAll) {
+        resetAll.onclick = function() {
 
             if (!confirm("Erase everything?")) return;
 
             localStorage.removeItem("lifeLedger");
             location.reload();
-
-        });
+        };
+    }
 
 }
-
 function navigateTo(newPage) {
     if (newPage === currentPage || isAnimating) return;
     
