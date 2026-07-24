@@ -701,16 +701,14 @@ function setupUI() {
     setupSettingsButtons();
 }
 function setupSettingsButtons() {
+   document.getElementById("new-game")
+.addEventListener("click", nextGame);
 
+document.getElementById("undo")
+.addEventListener("click", undoGame);
     document.getElementById("life-20")?.addEventListener("click", () => updateSettingsLife(20));
     document.getElementById("life-30")?.addEventListener("click", () => updateSettingsLife(30));
     document.getElementById("life-40")?.addEventListener("click", () => updateSettingsLife(40));
-
-    document.getElementById("new-game")?.addEventListener("click", () => {
-
-        if (confirm("Start a new game?")) {
-            nextGame();
-        }
 
     });
 
