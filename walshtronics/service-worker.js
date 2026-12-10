@@ -1,10 +1,10 @@
 const prefix = 'walshtronics-' + self.registration.scope + '-';
-const cacheName = prefix + '2026-12-10-1';
+const cacheName = prefix + '2026-12-10-2';
 const files = ['./', './index.html', './style.css', './script.js', './manifest.json',
-    './mark-w.png', './mark-letters.png', './mark-dot.png',
+    './startup.js', './fonts/display.woff2', './mark-w.png', './mark-letters.png', './mark-dot.png',
     './icon-192-maskable.png', './icon-512-maskable.png'];
 self.addEventListener('install', event => {
-    event.waitUntil(caches.open(cacheName).then(cache => cache.addAll(files)).then(() => self.skipWaiting()));
+    event.waitUntil(caches.open(cacheName).then(cache => cache.addAll(files.map(path => new Request(path, { cache: 'reload' })))).then(() => self.skipWaiting()));
 });
 self.addEventListener('activate', event => {
     event.waitUntil(caches.keys().then(keys => Promise.all(keys

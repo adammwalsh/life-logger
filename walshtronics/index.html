@@ -20,16 +20,30 @@
 
 <body>
 
-<div id="boot" role="img" aria-label="Walshtronics"><div class="wordmark">
-<img class="letters" src="mark-letters.png" alt=""><img class="dot" src="mark-dot.png" alt=""><img class="w" src="mark-w.png" alt=""><i></i></div></div>
+<div id="boot" role="img" aria-label="Walshtronics">
+<svg class="startup-stage" viewBox="-12 -125 420 230" aria-hidden="true">
+  <defs>
+    <clipPath id="reveal"><rect data-part="curtain" width="395" height="67"/></clipPath>
+    <mask id="ink" maskUnits="userSpaceOnUse" x="0" y="0" width="395" height="67" style="mask-type:alpha">
+      <image href="mark-w.png" width="395" height="67"/><image href="mark-letters.png" width="395" height="67"/><image href="mark-dot.png" width="395" height="67"/>
+    </mask>
+    <linearGradient id="gloss"><stop stop-color="#7189c9" stop-opacity="0"/><stop offset=".35" stop-color="#7189c9"/><stop offset=".52" stop-color="#ffde99"/><stop offset=".68" stop-color="#f6bacd"/><stop offset="1" stop-color="#ffde99" stop-opacity="0"/></linearGradient>
+  </defs>
+  <image href="mark-letters.png" width="395" height="67" clip-path="url(#reveal)"/>
+  <g data-part="trail" opacity="0" stroke-width="3" stroke-linecap="round"><path d="M68 23q23 -3 48 0" stroke="#f6bacd"/><path d="M70 30q30 -2 67 0" stroke="#7189c9"/><path d="M67 38q19 2 37 0" stroke="#ffde99"/></g>
+  <image data-part="dot" href="mark-dot.png" width="395" height="67"/>
+  <g data-part="flight"><g data-part="outbound"><g data-part="return"><g data-part="settle"><g data-part="body"><image href="mark-w.png" width="395" height="67"/></g></g></g></g></g>
+  <g mask="url(#ink)"><path data-part="gleam" d="M0 0h55L32 67h-55z" fill="url(#gloss)"/></g>
+</svg></div>
 <div id="app">
+<header class="case-label"><b>Walshtronics</b><span>Life Logger</span></header>
 
 
 <div id="game-screen">
 
 <section id="sydney" class="player top">
 
-    <button class="tap-zone plus" aria-label="Sydney plus one">+</button>
+    <div class="keys"><button data-step="-5">−5</button><button class="tap-zone minus" data-step="-1" aria-label="Sydney minus one">−</button><button class="tap-zone plus" data-step="1" aria-label="Sydney plus one">+</button><button data-step="5">+5</button></div>
 
     <div class="life-container">
 
@@ -39,7 +53,7 @@
 
     </div>
 
-    <button class="tap-zone minus" aria-label="Sydney minus one">−</button>
+
 
 </section>
 
@@ -52,7 +66,7 @@
 
 <section id="adam" class="player bottom">
 
-    <button class="tap-zone plus" aria-label="Adam plus one">+</button>
+    <div class="keys"><button data-step="-5">−5</button><button class="tap-zone minus" data-step="-1" aria-label="Adam minus one">−</button><button class="tap-zone plus" data-step="1" aria-label="Adam plus one">+</button><button data-step="5">+5</button></div>
 
     <div class="life-container">
 
@@ -62,7 +76,7 @@
 
     </div>
 
-    <button class="tap-zone minus" aria-label="Adam minus one">−</button>
+
 
 </section>
 </div>
@@ -71,7 +85,7 @@
 
 <div id="season-screen" class="hidden-page">
 
-<h1>🏆 Season</h1>
+<h1>Season record</h1>
 
 <div class="stat-card">
 
@@ -105,7 +119,7 @@ Edit Sydney Record
 
 <div id="history-screen" class="hidden-page">
 
-<h1>📜 History</h1>
+<h1>Match history</h1>
 
 <div id="history-list">
 <p>No games played yet.</p>
@@ -119,7 +133,7 @@ Edit Sydney Record
 
 <div id="settings-screen" class="hidden-page">
 
-<h1>⚙️ Settings</h1>
+<h1>Settings</h1>
 
 <div class="stat-card">
 
@@ -174,22 +188,22 @@ Reset Everything
 
 
 <button data-page="game" class="active">
-◉
+<svg aria-hidden="true" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="4"/><path d="M7 12h5m-2.5-2.5v5m6-3h.01"/></svg>
 <span>Game</span>
 </button>
 
 <button data-page="season">
-★
+<svg aria-hidden="true" viewBox="0 0 24 24"><path d="M7 3h10v5a5 5 0 01-10 0zM7 5H3v2a4 4 0 004 4m10-6h4v2a4 4 0 01-4 4m-5 2v6m-4 2h8"/></svg>
 <span>Season</span>
 </button>
 
 <button data-page="history">
-≡
+<svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 10a9 9 0 119 11M3 4v6h6m3-3v5l4 2"/></svg>
 <span>History</span>
 </button>
 
 <button data-page="settings">
-⚙
+<svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 6h5m4 0h9M3 12h11m4 0h3M3 18h3m4 0h11"/><circle cx="10" cy="6" r="2"/><circle cx="16" cy="12" r="2"/><circle cx="8" cy="18" r="2"/></svg>
 <span>Settings</span>
 </button>
 
@@ -227,6 +241,7 @@ Next Game
 </div>
 
 
+<script src="startup.js"></script>
 <script src="script.js"></script>
 
 </body>

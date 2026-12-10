@@ -124,8 +124,9 @@ createJournal("bottom");
 ============================================================ */
 
 for (const [player, panel] of [["top", topPlayer], ["bottom", bottomPlayer]]) {
-    panel.querySelector(".plus").onclick = () => changeLife(player, 1);
-    panel.querySelector(".minus").onclick = () => changeLife(player, -1);
+    for (const button of panel.querySelectorAll("[data-step]")) {
+        button.onclick = () => changeLife(player, Number(button.dataset.step));
+    }
 }
 /* ============================================================
    Combo Bubble
@@ -135,10 +136,12 @@ function updateComboBubble(player){
 
     const bubble = document.getElementById(player + "-combo");
 
+    bubble.getAnimations().forEach(animation => animation.cancel());
     const value = combo[player].amount;
 
     if(value === 0){
 
+        bubble.textContent = "";
         bubble.style.opacity = 0;
         bubble.style.transform = "translate(-50%,-20%)";
 
@@ -173,7 +176,10 @@ function commitCombo(player){
 
     if(gameOverVisible()) return;
 
-    if(combo[player].amount === 0) return;
+    if(combo[player].amount === 0) {
+        combo[player].startLife = null;
+        return;
+    }
 
     state.players[player].journal.push({
 
@@ -331,8 +337,9 @@ function finishGame(winner, loser){
         loser:
         state.players[loser].name,
 
-        duration:
-        state.timer.elapsed,
+        winnerLife: state.players[winner].life,
+        loserLife: state.players[loser].life,
+        duration: state.timer.elapsed,
 
         date:
         new Date().toLocaleDateString()
@@ -458,7 +465,10 @@ function render(){
     for (const side of ["top", "bottom"]) {
         const name = state.players[side].name;
         const panel = side === "top" ? topPlayer : bottomPlayer;
-        for (const op of ["plus", "minus"]) panel.querySelector("." + op).setAttribute("aria-label", name + " " + op + " one");
+        for (const button of panel.querySelectorAll("[data-step]")) {
+            const amount = Number(button.dataset.step);
+            button.setAttribute("aria-label", name + (amount > 0 ? " plus " : " minus ") + Math.abs(amount));
+        }
         document.getElementById("edit-" + side).textContent = "Edit " + name + " record";
     }
     document.getElementById("custom-life").value = state.startingLife;
@@ -485,7 +495,7 @@ function updateTimer(){
 
 
     timer.textContent =
-    (state.timer.paused ? "▶ " : "⏱ ") + formatTime(state.timer.elapsed);
+    (state.timer.paused ? "▷ " : "") + formatTime(state.timer.elapsed);
 
 }
 
@@ -578,9 +588,8 @@ const pages = {
     settings: document.getElementById("settings-screen")
 };
 
-const pageOrder = ['game', 'season', 'history', 'settings'];
 let currentPage = 'game';
-let isAnimating = false;
+
 
 // Wait for DOM to be ready, then set up nav and settings
 function setupUI() {
@@ -597,9 +606,7 @@ function setupUI() {
     navButtons.forEach(button => {
         button.onclick = (e) => {
             e.preventDefault();
-            if (!isAnimating) {
-                navigateTo(button.dataset.page);
-            }
+            navigateTo(button.dataset.page);
         };
     });
     
@@ -616,10 +623,18 @@ function setupSettingsButtons() {
         const color = document.getElementById("color-" + side);
         const panel = side === "top" ? topPlayer : bottomPlayer;
         color.value = state.players[side].color || (side === "top" ? "#f6bacd" : "#aabbf1");
-        panel.style.setProperty("--accent", color.value);
+        function applyColor() {
+            panel.style.setProperty("--accent", color.value);
+            const [r, g, b] = color.value.slice(1).match(/../g).map(channel => {
+                const value = parseInt(channel, 16) / 255;
+                return value <= .04045 ? value / 12.92 : ((value + .055) / 1.055) ** 2.4;
+            });
+            panel.style.setProperty("--key-ink", .2126*r + .7152*g + .0722*b > .24 ? "#242130" : "#fff");
+        }
+        applyColor();
         color.onchange = () => {
             state.players[side].color = color.value;
-            panel.style.setProperty("--accent", color.value);
+            applyColor();
             saveState();
         };
         field.value = state.players[side].name;
@@ -641,7 +656,7 @@ function setupSettingsButtons() {
         coin.textContent = Math.random() < 0.5 ? "Heads" : "Tails";
         resetCoin = setTimeout(() => coin.textContent = "Coin flip", 1800);
     };
-    document.getElementById("replay").onclick = playBoot;
+    document.getElementById("replay").onclick = animateWordmark;
 
 
     timer.onclick = () => {
@@ -717,53 +732,16 @@ if (document.readyState === 'loading') {
 }
 
 function navigateTo(newPage) {
-    if (newPage === currentPage || isAnimating) return;
-    
-    isAnimating = true;
-    
-    const currentPageEl = pages[currentPage];
-    const newPageEl = pages[newPage];
-    
-    if (!currentPageEl || !newPageEl) {
-        console.error(`Page not found: ${currentPage} or ${newPage}`);
-        isAnimating = false;
-        return;
+    if (!pages[newPage] || newPage === currentPage) return;
+    pages[currentPage].style.display = "none";
+    if (newPage === "season") updateSeason();
+    if (newPage === "history") updateHistory();
+    pages[newPage].style.display = newPage === "game" ? "flex" : "block";
+    for (const button of document.querySelectorAll("nav [data-page]")) {
+        button.classList.toggle("active", button.dataset.page === newPage);
+        button.setAttribute("aria-current", button.dataset.page === newPage ? "page" : "false");
     }
-    
-    // Determine direction
-    const currentIndex = pageOrder.indexOf(currentPage);
-    const newIndex = pageOrder.indexOf(newPage);
-    const direction = newIndex > currentIndex ? 'right' : 'left';
-    
-    // Update nav buttons
-    document.querySelectorAll("nav button").forEach(b => {
-        b.classList.remove("active");
-    });
-    document.querySelector(`nav button[data-page="${newPage}"]`).classList.add("active");
-    
-    // Animate out current page
-    currentPageEl.classList.add(`slide-out-${direction}`);
-    
-    // Animate in new page
-    setTimeout(() => {
-        currentPageEl.classList.remove(`slide-out-${direction}`);
-        currentPageEl.style.display = "none";
-        
-        // Update dynamic content based on page
-        if (newPage === "season") updateSeason();
-        if (newPage === "history") updateHistory();
-        
-        newPageEl.style.display = newPage === 'game' ? "flex" : "block";
-        newPageEl.classList.add(`slide-in-${direction}`);
-        
-        // Remove animation class after animation completes
-        setTimeout(() => {
-            newPageEl.classList.remove(`slide-in-${direction}`);
-            isAnimating = false;
-        }, 300);
-        
-        currentPage = newPage;
-    }, 250);
+    currentPage = newPage;
 }
 
 function editSeason(player){
@@ -853,6 +831,13 @@ function updateHistory(){
             element.textContent = value;
             card.appendChild(element);
         }
+        if (Number.isFinite(game.winnerLife) && Number.isFinite(game.loserLife)) {
+            const score = document.createElement("strong");
+            score.className = "final-score";
+            score.textContent = game.winnerLife + " – " + game.loserLife;
+            score.setAttribute("aria-label", "Final life totals " + score.textContent);
+            card.appendChild(score);
+        }
         list.appendChild(card);
     });
 }
@@ -903,19 +888,6 @@ if ("serviceWorker" in navigator) {
     });
 }
 
-function playBoot() {
-    const boot = document.getElementById("boot");
-    boot.hidden = false;
-    boot.classList.remove("playing");
-    void boot.offsetWidth;
-    boot.classList.add("playing");
-    document.getElementById("app").inert = true;
-    setTimeout(() => {
-        boot.hidden = true;
-        document.getElementById("app").inert = false;
-    }, matchMedia("(prefers-reduced-motion: reduce)").matches ? 800 : 3300);
-}
-
 render();
 setInterval(updateTimer, 1000);
 if (state.players.top.life <= 0 || state.players.bottom.life <= 0) {
@@ -925,5 +897,5 @@ if (state.players.top.life <= 0 || state.players.bottom.life <= 0) {
     document.getElementById("undo-button").disabled = !lastState;
     gameOver.classList.remove("hidden");
 }
-playBoot();
+animateWordmark();
 });

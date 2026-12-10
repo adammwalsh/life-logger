@@ -35,14 +35,50 @@ input {background:#1e1c26;color:white;border:1px solid #777185;padding:8px;borde
 #game-over.hidden,[hidden] { display:none!important }
 .modal {background:#292633;border:2px solid var(--shell);padding:24px;border-radius:20px;text-align:center}
 #boot { position:fixed;inset:0;background:white;display:grid;place-items:center;z-index:20 }
-.wordmark { position:relative;width:min(80vw,395px);aspect-ratio:395/67;overflow:hidden }
-.wordmark img,.wordmark i { position:absolute;inset:0;width:100%;height:100% }
-.playing .w { animation:fly 3.2s both }
-.playing .letters { animation:reveal 3.2s both }
-.playing .dot { animation:boink 3.2s both }
-.playing i { background:linear-gradient(110deg,transparent 42%,#f6bacdbd 49%,#7189c999 50%,#ffde99bf 51%,transparent 57%);background-size:300% 100%;animation:shine 3.2s both;mask:url(mark-letters.png) center/contain no-repeat }
-@keyframes fly { 0%,12% { transform:translateX(40%) } 32% { transform:translateX(-1%) } 48% { transform:translateX(64%) translateY(-10%) rotate(-6deg) } 65%,100% { transform:none } }
-@keyframes reveal { 0%,21% { clip-path:inset(0 100% 0 0) } 48%,100% { clip-path:inset(0) } }
-@keyframes boink { 0%,46% { opacity:0;transform:translateY(55%) } 50% {opacity:1;transform:translateY(-16%)} 58% { transform:translateY(4%) } 65%,100% {transform:none} }
-@keyframes shine { 0%,68% { background-position:100% 0;opacity:0 } 70% {opacity:1} 97%,100% {background-position:0 0} }
-@media(prefers-reduced-motion:reduce){ .playing img,.playing i {animation:none}.playing i {display:none} }
+@font-face { font-family:Space Grotesk;src:url(fonts/display.woff2) format("woff2");font-weight:300 700;font-display:swap }
+:root {font-family:"Space Grotesk",system-ui,sans-serif;--ink:#242334;--shell:#baacd0;color:#f6f1f7;background:#9283a9}
+body {background:radial-gradient(ellipse at 48% 24%,#ae9dbf,#827392)}
+#app {background:linear-gradient(110deg,#d8c9e2,#c7b8d8 50%,#bca9cf);padding-inline:clamp(10px,3.6vw,20px);gap:6px}
+.case-label {min-height:24px;flex:none;display:flex;align-items:center;justify-content:space-between;padding:0 6px;color:#42364e}
+.case-label b {font-size:17px;line-height:1;font-weight:700;font-style:italic;letter-spacing:-.07em}
+.case-label span {font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.18em}
+#game-screen {border:0;border-radius:23px;background:#292438;padding:5px;gap:3px;box-shadow:0 2px 0 #eee1f3,inset 0 2px 3px #30243e}
+.player {display:flex;flex-direction:column;justify-content:center;align-items:center;gap:clamp(8px,1.5vh,16px);padding:10px clamp(8px,3vw,20px);border-radius:17px;background:linear-gradient(145deg,#302e3e,#232230);isolation:isolate;overflow:hidden}
+.life-container {width:100%;min-height:0;flex:1;max-height:215px;display:grid;align-content:center;justify-items:center;position:relative;
+ background-color:#ebe2e9;background-image:radial-gradient(#342f4210 .75px,transparent .8px);background-size:4px 4px;
+ color:#262533;border:2px solid #1e1c29;border-radius:12px;box-shadow:inset 0 3px 4px #4131442b,0 1px 0 #504956}
+.player .life-container {background-color:color-mix(in srgb,var(--accent) 55%,#f0ebe8)}
+.life-container:after {content:"";position:absolute;inset:7px;pointer-events:none;border:1px solid #453f551d;border-radius:6px}
+.player-name {max-width:90%;padding:0 .3em;font-size:clamp(13px,2vh,20px);font-weight:650;letter-spacing:.03em}
+.life {font:700 clamp(48px,12.5dvh,116px)/.92 "Space Grotesk",system-ui,sans-serif;letter-spacing:-.085em;font-variant-numeric:tabular-nums;padding-right:.08em}
+.keys {order:1;width:100%;display:grid;grid-template-columns:minmax(44px,.78fr) minmax(44px,1.25fr) minmax(44px,1.25fr) minmax(44px,.78fr);gap:8px;flex:none}
+.keys button {width:100%;grid-column:auto;grid-row:auto;min-height:44px;border-radius:12px;background:#393644;color:#e9e1ef;border:1px solid #575062;box-shadow:0 3px 0 #17151e,inset 0 1px #ffffff17;font:600 17px/1 "Space Grotesk",sans-serif;letter-spacing:-.04em}
+.keys .tap-zone {background:var(--accent);color:var(--key-ink,#242130);font-size:28px;border-color:#ffffff32}
+.keys button:active {transform:translateY(2px);box-shadow:0 1px #17151e}
+.life-journal {top:20px;left:clamp(25px,7vw,38px);font-size:clamp(9px,1.5vh,12px);color:#312c4199;pointer-events:none}
+.combo-bubble {left:auto;right:5%;top:35%;color:#242130}
+#center {border:0;background:#201e2a;border-radius:10px;padding:3px 7px;justify-content:space-between}
+#center button {background:transparent;color:#e7deeb;font:600 13px/1 "Space Grotesk",sans-serif}
+#center #timer {border:1px solid #4e4655;min-height:36px;min-width:82px;font:600 17px/1 "Space Grotesk",sans-serif;font-variant-numeric:tabular-nums;color:#ffe0a9}
+nav {border-radius:14px;background:#a998bb;padding:3px;gap:3px}
+nav button {display:grid;justify-items:center;align-content:center;gap:2px;border-radius:10px}
+nav button.active {background:#f3ebf5;box-shadow:0 1px 2px #35263e38}
+nav button svg {width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+nav span {font-size:11px;letter-spacing:.02em}
+.hidden-page {padding:clamp(16px,5vw,26px);background:#252331;border:4px solid #393044}
+.hidden-page h1 {font-size:clamp(26px,6vw,35px);letter-spacing:-.06em;margin:2px 0 22px}
+.stat-card,.history-card {background:#312e3e;border:1px solid #484251;border-radius:14px;padding:16px}
+.stat-card h2,.history-card h2 {margin:0 0 12px;color:#f9d1df;letter-spacing:-.025em}
+.stat-card label {display:flex;align-items:center;justify-content:space-between;gap:10px}
+.stat-card input {width:60%;min-height:42px}.stat-card input[type=color] {height:38px;width:60px;padding:3px}
+.stat-card p,.history-card p {color:#d5cddd;margin:6px 0}
+.stat-card button {background:#474251}.stat-card [aria-pressed=true] {background:#d4c6df;color:#282133}
+.final-score {display:block;margin-top:12px;font-size:24px;font-variant-numeric:tabular-nums}
+.modal {padding:26px;box-shadow:0 12px 60px #0d0b1799}
+.startup-stage {width:min(94vw,490px);overflow:visible;visibility:hidden;transform:translateY(-6%)}
+.ready .startup-stage {visibility:visible}
+[data-part=flight],[data-part=outbound],[data-part=return],[data-part=body],[data-part=settle] {transform-origin:40px 58px}
+[data-part=dot] {transform-origin:321px 19px}
+[data-part=gleam] {transform:translateX(-100px)}
+@media(max-height:630px){.case-label{min-height:16px}.case-label b{font-size:13px}.player{padding-block:5px;gap:4px}.life{font-size:clamp(36px,9vh,56px)}#center button{min-height:36px}.life-journal{top:10px}}
+@media(min-width:600px){#app{border-inline:1px solid #7c6e8d;box-shadow:0 0 75px #3b2c492f}}
