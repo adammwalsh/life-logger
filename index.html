@@ -3,15 +3,15 @@
 <head>
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="Life Ledger">
+<meta name="apple-mobile-web-app-title" content="Life Logger">
 
 <link rel="apple-touch-icon" href="icon-192-maskable.png">
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 
-<title>Life Ledger</title>
+<title>Life Logger</title>
 
-<meta name="theme-color" content="#0a0e27">
+<meta name="theme-color" content="#b9a3d5">
 
 <link rel="manifest" href="manifest.json">
 <link rel="stylesheet" href="style.css">
@@ -20,6 +20,8 @@
 
 <body>
 
+<div id="boot" role="img" aria-label="Walshtronics"><div class="wordmark">
+<img class="letters" src="mark-letters.png" alt=""><img class="dot" src="mark-dot.png" alt=""><img class="w" src="mark-w.png" alt=""><i></i></div></div>
 <div id="app">
 
 
@@ -27,7 +29,7 @@
 
 <section id="sydney" class="player top">
 
-    <div class="tap-zone plus"></div>
+    <button class="tap-zone plus" aria-label="Sydney plus one">+</button>
 
     <div class="life-container">
 
@@ -37,22 +39,20 @@
 
     </div>
 
-    <div class="tap-zone minus"></div>
+    <button class="tap-zone minus" aria-label="Sydney minus one">−</button>
 
 </section>
 
 
 <section id="center">
 
-<div id="timer">
-⏱ 00:00
-</div>
+<button id="coin">Coin flip</button><button id="timer" aria-label="Pause or resume timer">00:00</button>
 
-</section>
+<button id="quick-new">New game</button></section>
 
 <section id="adam" class="player bottom">
 
-    <div class="tap-zone plus"></div>
+    <button class="tap-zone plus" aria-label="Adam plus one">+</button>
 
     <div class="life-container">
 
@@ -62,7 +62,7 @@
 
     </div>
 
-    <div class="tap-zone minus"></div>
+    <button class="tap-zone minus" aria-label="Adam minus one">−</button>
 
 </section>
 </div>
@@ -80,7 +80,7 @@
 <p>Wins: <span id="adam-wins">0</span></p>
 <p>Losses: <span id="adam-losses">0</span></p>
 
-<button onclick="editSeason('bottom')">
+<button id="edit-bottom">
 Edit Adam Record
 </button>
 
@@ -93,7 +93,7 @@ Edit Adam Record
 <p>Wins: <span id="sydney-wins">0</span></p>
 <p>Losses: <span id="sydney-losses">0</span></p>
 
-<button onclick="editSeason('top')">
+<button id="edit-top">
 Edit Sydney Record
 </button>
 
@@ -123,7 +123,10 @@ Edit Sydney Record
 
 <div class="stat-card">
 
-<h2>Starting Life</h2>
+<h2>Players</h2><label>Top <input id="name-top" maxlength="24"></label><label>Bottom <input id="name-bottom" maxlength="24"></label>
+<label>Top color <input type="color" id="color-top"></label>
+<label>Bottom color <input type="color" id="color-bottom"></label>
+</div><div class="stat-card"><h2>Starting life</h2><p>Applies to the next game.</p>
 
 <button id="life-20">
 20 Life
@@ -136,13 +139,15 @@ Edit Sydney Record
 <button id="life-40">
 40 Life
 </button>
+<button id="life-50">50 Life</button>
+<label>Custom life <input id="custom-life" type="number" min="1" max="9999" inputmode="numeric"></label><button id="apply-life">Set starting life</button>
 
 </div>
 
 
 <div class="stat-card">
 
-<h2>Data</h2>
+<h2>Data</h2><button id="replay">Replay startup</button>
 
 <button id="new-game">
 New Game
@@ -169,22 +174,22 @@ Reset Everything
 
 
 <button data-page="game" class="active">
-❤️
+◉
 <span>Game</span>
 </button>
 
 <button data-page="season">
-🏆
+★
 <span>Season</span>
 </button>
 
 <button data-page="history">
-📜
+≡
 <span>History</span>
 </button>
 
 <button data-page="settings">
-⚙️
+⚙
 <span>Settings</span>
 </button>
 
@@ -192,7 +197,7 @@ Reset Everything
 
 
 
-<div id="game-over" class="hidden">
+<div id="game-over" role="dialog" aria-modal="true" aria-labelledby="winner-text" class="hidden">
 
 <div class="modal">
 
@@ -222,7 +227,7 @@ Next Game
 </div>
 
 
-<script src="script2.js"></script>
+<script src="script.js"></script>
 
 </body>
 

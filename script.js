@@ -5,35 +5,6 @@
 ============================================================ */
 document.addEventListener("DOMContentLoaded", () => {
 
-    // EVERYTHING currently in your JS file goes here
-
-
-window.onerror = function(message, source, line, column){
-
-    document.body.insertAdjacentHTML(
-        "afterbegin",
-        `
-        <div style="
-            position:fixed;
-            top:0;
-            left:0;
-            right:0;
-            background:red;
-            color:white;
-            padding:20px;
-            z-index:99999;
-            font-size:18px;
-            ">
-            ERROR:<br>
-            ${message}<br>
-            Line: ${line}:${column}
-        </div>
-        `
-    );
-
-};
-
-
 const DEFAULT_STATE = {
     players: {
         top: {
@@ -63,7 +34,7 @@ const DEFAULT_STATE = {
 };
 
 let state = loadState();
-let lastState = null;
+let lastState = state.undo || null;
 
 
 /* ============================================================
@@ -152,49 +123,10 @@ createJournal("bottom");
    Tap Controls
 ============================================================ */
 
-topPlayer.addEventListener("click",e=>{
-
-    if(gameOverVisible()) return;
-
-    const rect=topPlayer.getBoundingClientRect();
-
-    const y=e.clientY-rect.top;
-
-    /* top player is rotated */
-
-    if(y<rect.height/2){
-
-        changeLife("top",-1);
-
-    }else{
-
-        changeLife("top",1);
-
-    }
-
-});
-
-bottomPlayer.addEventListener("click",e=>{
-
-    if(gameOverVisible()) return;
-
-    const rect=bottomPlayer.getBoundingClientRect();
-
-    const y=e.clientY-rect.top;
-
-    if(y<rect.height/2){
-
-        changeLife("bottom",1);
-
-    }else{
-
-        changeLife("bottom",-1);
-
-    }
-
-});
-
-
+for (const [player, panel] of [["top", topPlayer], ["bottom", bottomPlayer]]) {
+    panel.querySelector(".plus").onclick = () => changeLife(player, 1);
+    panel.querySelector(".minus").onclick = () => changeLife(player, -1);
+}
 /* ============================================================
    Combo Bubble
 ============================================================ */
@@ -273,15 +205,15 @@ function renderJournal(player){
 
     const entries = state.players[player].journal;
 
-    entries.forEach(entry => {
+    entries.slice(-3).forEach(entry => {
 
         const row = document.createElement("div");
 
         row.className = "journal-row";
 
         row.innerHTML = `
-            <span class="old-life">${entry.start}</span>
-            <span class="change">${entry.change > 0 ? "+" : ""}${entry.change}</span>
+            <span class="old-life">${Number(entry.start)}</span>
+            <span class="change">${entry.change > 0 ? "+" : ""}${Number(entry.change)}</span>
         `;
 
         panel.appendChild(row);
@@ -304,7 +236,7 @@ function changeLife(player,amount){
 
     lastState=JSON.stringify(state);
 
-    if(!state.timer.running){
+    if(!state.timer.running && !state.timer.paused){
 
         state.timer.running=true;
 
@@ -378,11 +310,10 @@ function checkWinner(){
 
 
 function finishGame(winner, loser){
+    document.getElementById("undo-button").disabled = false;
 
-    state.timer.elapsed =
-    Math.floor(
-        (Date.now()-state.timer.startTime)/1000
-    );
+    state.undo = lastState;
+    updateTimer();
 
 
     state.timer.running = false;
@@ -427,6 +358,8 @@ function finishGame(winner, loser){
 
 
 function nextGame(){
+    delete state.undo;
+    lastState = null;
 
     clearTimeout(combo.top.timer);
     clearTimeout(combo.bottom.timer);
@@ -522,6 +455,14 @@ function render(){
     topName.textContent = state.players.top.name;
     bottomName.textContent = state.players.bottom.name;
 
+    for (const side of ["top", "bottom"]) {
+        const name = state.players[side].name;
+        const panel = side === "top" ? topPlayer : bottomPlayer;
+        for (const op of ["plus", "minus"]) panel.querySelector("." + op).setAttribute("aria-label", name + " " + op + " one");
+        document.getElementById("edit-" + side).textContent = "Edit " + name + " record";
+    }
+    document.getElementById("custom-life").value = state.startingLife;
+    for (const amount of [20, 30, 40, 50]) document.getElementById("life-" + amount).setAttribute("aria-pressed", state.startingLife === amount);
     renderJournal("top");
     renderJournal("bottom");
 
@@ -544,7 +485,7 @@ function updateTimer(){
 
 
     timer.textContent =
-    "⏱ " + formatTime(state.timer.elapsed);
+    (state.timer.paused ? "▶ " : "⏱ ") + formatTime(state.timer.elapsed);
 
 }
 
@@ -579,10 +520,7 @@ function gameOverVisible(){
 
 function saveState(){
 
-    const save = structuredClone(state);
-
-    save.players.top.journal = [];
-    save.players.bottom.journal = [];
+    const save = state;
 
     localStorage.setItem(
         "lifeLedger",
@@ -646,13 +584,13 @@ let isAnimating = false;
 
 // Wait for DOM to be ready, then set up nav and settings
 function setupUI() {
-    alert("2");
+
    const navButtons = document.querySelectorAll("nav button");
     
     if (navButtons.length === 0) {
         console.error("Navigation buttons not found!");
         return;
-       alert("3");
+
     }
     
     // Setup navigation
@@ -673,7 +611,57 @@ function setupUI() {
 }
 
 function setupSettingsButtons() {
+    for (const side of ["top", "bottom"]) {
+        const field = document.getElementById("name-" + side);
+        const color = document.getElementById("color-" + side);
+        const panel = side === "top" ? topPlayer : bottomPlayer;
+        color.value = state.players[side].color || (side === "top" ? "#f6bacd" : "#aabbf1");
+        panel.style.setProperty("--accent", color.value);
+        color.onchange = () => {
+            state.players[side].color = color.value;
+            panel.style.setProperty("--accent", color.value);
+            saveState();
+        };
+        field.value = state.players[side].name;
+        field.onchange = () => {
+            field.value = field.value.trim() || state.players[side].name;
+            state.players[side].name = field.value;
+            saveState();
+            render();
+        };
+        document.getElementById("edit-" + side).onclick = () => editSeason(side);
+    }
+    document.getElementById("undo-button").onclick = undoGame;
+    document.getElementById("next-game-button").onclick = nextGame;
+    document.getElementById("quick-new").onclick = () => document.getElementById("new-game").click();
+    const coin = document.getElementById("coin");
+    let resetCoin;
+    coin.onclick = () => {
+        clearTimeout(resetCoin);
+        coin.textContent = Math.random() < 0.5 ? "Heads" : "Tails";
+        resetCoin = setTimeout(() => coin.textContent = "Coin flip", 1800);
+    };
+    document.getElementById("replay").onclick = playBoot;
 
+
+    timer.onclick = () => {
+        if (state.timer.running) {
+            updateTimer();
+            state.timer.running = false;
+            state.timer.paused = true;
+        } else {
+            state.timer.startTime = Date.now() - state.timer.elapsed * 1000;
+            state.timer.running = true;
+            state.timer.paused = false;
+        }
+        updateTimer();
+        saveState();
+    };
+    document.getElementById("apply-life").onclick = () => {
+        const field = document.getElementById("custom-life");
+        if (field.value && field.reportValidity()) updateSettingsLife(field.valueAsNumber);
+    };
+    document.getElementById("life-50").onclick = () => updateSettingsLife(50);
     document.getElementById("life-20")?.addEventListener("click", () => updateSettingsLife(20));
     document.getElementById("life-30")?.addEventListener("click", () => updateSettingsLife(30));
     document.getElementById("life-40")?.addEventListener("click", () => updateSettingsLife(40));
@@ -815,7 +803,7 @@ function updateSeason(){
 
     console.log("Season update started");
 
-    console.log(state);
+
 
     const adamName = document.getElementById("season-adam-name");
 
@@ -860,12 +848,11 @@ function updateHistory(){
     [...state.games].reverse().forEach(game => {
         let card = document.createElement("div");
         card.className = "history-card";
-        card.innerHTML = `
-            <h2>🏆 ${game.winner}</h2>
-            <p>Defeated ${game.loser}</p>
-            <p>⏱ ${formatTime(game.duration)}</p>
-            <p>${game.date}</p>
-        `;
+        for (const [tag, value] of [["h2", game.winner + " won"], ["p", "Defeated " + game.loser], ["p", formatTime(game.duration)], ["p", game.date]]) {
+            const element = document.createElement(tag);
+            element.textContent = value;
+            card.appendChild(element);
+        }
         list.appendChild(card);
     });
 }
@@ -876,22 +863,8 @@ function updateSettingsLife(amount){
 
     state.startingLife = Number(amount);
 
-    state.players.top.life = state.startingLife;
-    state.players.bottom.life = state.startingLife;
-
-    state.timer = {
-        running: false,
-        elapsed: 0,
-        startTime: null
-    };
-
-    gameOver.classList.add("hidden");
-
     saveState();
     render();
-
-    alert(`Starting life set to ${amount}`);
-
 }
 let wakeLock = null;
 
@@ -929,4 +902,28 @@ if ("serviceWorker" in navigator) {
         console.log("Life Ledger is ready offline");
     });
 }
+
+function playBoot() {
+    const boot = document.getElementById("boot");
+    boot.hidden = false;
+    boot.classList.remove("playing");
+    void boot.offsetWidth;
+    boot.classList.add("playing");
+    document.getElementById("app").inert = true;
+    setTimeout(() => {
+        boot.hidden = true;
+        document.getElementById("app").inert = false;
+    }, matchMedia("(prefers-reduced-motion: reduce)").matches ? 800 : 3300);
+}
+
+render();
+setInterval(updateTimer, 1000);
+if (state.players.top.life <= 0 || state.players.bottom.life <= 0) {
+    const winner = state.players.top.life <= 0 ? "bottom" : "top";
+    winnerText.textContent = state.players[winner].name + " wins!";
+    finalTime.textContent = "Time: " + formatTime(state.timer.elapsed);
+    document.getElementById("undo-button").disabled = !lastState;
+    gameOver.classList.remove("hidden");
+}
+playBoot();
 });

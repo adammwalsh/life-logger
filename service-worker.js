@@ -1,23 +1,21 @@
-const CACHE = "life-ledger-v1";
-
-self.addEventListener("install", event => {
-
-    self.skipWaiting();
-
+const prefix = 'walshtronics-' + self.registration.scope + '-';
+const cacheName = prefix + '2026-12-10-1';
+const files = ['./', './index.html', './style.css', './script.js', './manifest.json',
+    './mark-w.png', './mark-letters.png', './mark-dot.png',
+    './icon-192-maskable.png', './icon-512-maskable.png'];
+self.addEventListener('install', event => {
+    event.waitUntil(caches.open(cacheName).then(cache => cache.addAll(files)).then(() => self.skipWaiting()));
 });
-
-self.addEventListener("activate", event => {
-
-    event.waitUntil(clients.claim());
-
+self.addEventListener('activate', event => {
+    event.waitUntil(caches.keys().then(keys => Promise.all(keys
+        .filter(key => key.startsWith(prefix) && key !== cacheName)
+        .map(key => caches.delete(key)))).then(() => self.clients.claim()));
 });
-
-self.addEventListener("fetch", event => {
-
-    event.respondWith(
-
-        fetch(event.request).catch(() => caches.match(event.request))
-
-    );
-
+self.addEventListener('fetch', event => {
+    const request = event.request;
+    if (request.method !== 'GET' || !request.url.startsWith(self.registration.scope)) return;
+    event.respondWith(caches.open(cacheName).then(async cache => {
+        const resource = request.mode === 'navigate' ? './index.html' : request;
+        return (await cache.match(resource)) || fetch(request);
+    }));
 });

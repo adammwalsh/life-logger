@@ -1,12 +1,12 @@
 {
-  "name": "Life Ledger",
-  "short_name": "Life",
+  "name": "Walshtronics Life Logger",
+  "short_name": "Life Logger",
   "description": "Magic: The Gathering Life Tracker",
   "start_url": "./?v=1",
   "scope": "./",
   "display": "standalone",
-  "background_color": "#111111",
-  "theme_color": "#111111",
+  "background_color": "#ffffff",
+  "theme_color": "#b9a3d5",
   "orientation": "portrait",
   "icons": [
     {
