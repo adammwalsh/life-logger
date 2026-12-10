@@ -30,6 +30,7 @@ const DEFAULT_STATE = {
     },
 
     games: [],
+    activeStartLife: null,
     startingLife: 40
 };
 
@@ -352,6 +353,9 @@ function finishGame(winner, loser){
         loser:
         state.players[loser].name,
 
+        winnerSide: winner,
+        startLife: state.activeStartLife,
+        finishedAt: new Date().toISOString(),
         winnerLife: state.players[winner].life,
         loserLife: state.players[loser].life,
         duration: state.timer.elapsed,
@@ -380,6 +384,8 @@ function finishGame(winner, loser){
 
 
 function nextGame(){
+    state.giants = {};
+    state.activeStartLife = state.startingLife;
     delete state.undo;
     lastState = null;
 
@@ -561,6 +567,7 @@ function loadState(){
     const saved = localStorage.getItem("walshtronicsLifeLogger");
 
     if(!saved){
+        DEFAULT_STATE.activeStartLife = 40;
         return JSON.parse(JSON.stringify(DEFAULT_STATE));
     }
 
@@ -600,6 +607,7 @@ const pages = {
     game: document.getElementById("game-screen"),
     season: document.getElementById("season-screen"),
     history: document.getElementById("history-screen"),
+    giant: document.getElementById("giant-screen"),
     settings: document.getElementById("settings-screen")
 };
 
@@ -679,13 +687,8 @@ function setupSettingsButtons() {
     document.getElementById("undo-button").onclick = undoGame;
     document.getElementById("next-game-button").onclick = nextGame;
     document.getElementById("quick-new").onclick = () => document.getElementById("new-game").click();
-    const coin = document.getElementById("coin");
-    let resetCoin;
-    coin.onclick = () => {
-        clearTimeout(resetCoin);
-        coin.textContent = Math.random() < 0.5 ? "Heads" : "Tails";
-        resetCoin = setTimeout(() => coin.textContent = "Coin flip", 1800);
-    };
+    document.getElementById("open-giant").onclick = () => navigateTo("giant");
+    document.getElementById("giant-back").onclick = () => navigateTo("game");
     document.getElementById("replay").onclick = animateWordmark;
 
 
@@ -765,6 +768,7 @@ function navigateTo(newPage) {
     if (!pages[newPage] || newPage === currentPage) return;
     pages[currentPage].style.display = "none";
     if (newPage === "season") updateSeason();
+    if (newPage === "giant") drawGiant();
     if (newPage === "history") updateHistory();
     pages[newPage].style.display = newPage === "game" ? "flex" : "block";
     for (const button of document.querySelectorAll("nav [data-page]")) {
@@ -808,6 +812,7 @@ function editSeason(player){
 
 }
 function updateSeason(){
+    drawStats();
 
     console.log("Season update started");
 
@@ -884,6 +889,7 @@ function updateSettingsLife(amount){
 let wakeLock = null;
 
 async function requestWakeLock() {
+  if (state.keepAwake === false) return;
   try {
     if ('wakeLock' in navigator && wakeLock === null) {
       wakeLock = await navigator.wakeLock.request('screen');
@@ -917,6 +923,134 @@ if ("serviceWorker" in navigator) {
         console.log("Life Ledger is ready offline");
     });
 }
+
+const byId = id => document.getElementById(id);
+const counterKinds = ['Flying','First strike','Deathtouch','Hexproof','Lifelink','Menace','Reach','Trample','Vigilance','+1/+1'];
+let giantSide = 'bottom';
+function giantTracker() {
+    state.giants ??= {};
+    return state.giants[giantSide] ??= { held: [], previous: null, last: '' };
+}
+function changeGiant(held, last) {
+    const tracker = giantTracker();
+    tracker.previous = {held: tracker.held, last: tracker.last};
+    tracker.held = held;
+    tracker.last = last;
+    saveState();
+    drawGiant();
+}
+function drawGiant() {
+    const {held, previous, last} = giantTracker();
+    for (const side of ['top','bottom']) {
+        const tab = byId('giant-'+side);
+        tab.textContent = state.players[side].name;
+        tab.setAttribute('aria-pressed',side === giantSide);
+    }
+    byId('giant-count').textContent = held.length+' / 10 counters';
+    byId('giant-last').textContent = last;
+    byId('giant-roll').disabled = held.length === 10;
+    byId('giant-undo').disabled = !previous;
+    byId('giant-reset').disabled = !held.length;
+    for (const button of byId('giant-kinds').children) button.setAttribute('aria-pressed',held.includes(button.textContent));
+}
+for (const side of ['top','bottom']) byId('giant-'+side).onclick = () => { giantSide = side; drawGiant(); };
+for (const kind of counterKinds) {
+    const button = document.createElement('button');
+    button.textContent = kind;
+    button.onclick = () => {
+        const {held} = giantTracker();
+        if (held.includes(kind)) changeGiant(held.filter(k=>k!==kind),'Removed '+kind);
+        else changeGiant([...held,kind],'Added '+kind);
+    };
+    byId('giant-kinds').append(button);
+}
+byId('giant-roll').onclick = () => {
+    const {held} = giantTracker();
+    const pool = counterKinds.filter(kind=>!held.includes(kind));
+    if (!pool.length) return;
+    const pick = pool[Math.floor(Math.random()*pool.length)];
+    changeGiant([...held,pick],'Rolled '+pick);
+};
+byId('giant-undo').onclick = () => {
+    const tracker = giantTracker();
+    if (!tracker.previous) return;
+    Object.assign(tracker,tracker.previous,{previous:null});
+    saveState(); drawGiant();
+};
+byId('giant-reset').onclick = () => {
+    if (confirm('Clear counters on this Giant?')) changeGiant([],'Counters cleared');
+};
+function drawStats() {
+    const panel = byId('match-stats');
+    panel.replaceChildren();
+    function row(label,value) {
+        const line = document.createElement('p');
+        line.textContent = label+' · '+value;
+        panel.append(line);
+    }
+    const games = state.games;
+    const times = games.map(g=>g.duration).filter(Number.isFinite);
+    const mean = values => values.reduce((sum,n)=>sum+n,0)/values.length;
+    const duration = values => values.length ? formatTime(Math.round(mean(values))) : '—';
+    row('Recorded games',games.length);
+    row('Average length',duration(times));
+    row('Fastest / longest',times.length ? formatTime(Math.min(...times))+' / '+formatTime(Math.max(...times)) : '—');
+    row('Last played',games.at(-1)?.date ?? '—');
+    const starts = games.map(g=>g.startLife).filter(Number.isFinite);
+    row('Average starting life',starts.length ? Number(mean(starts).toFixed(1)) : '—');
+    const winners = games.map(g=>g.winnerSide ?? (['top','bottom'].filter(s=>state.players[s].name===g.winner).length===1 ? ['top','bottom'].find(s=>state.players[s].name===g.winner) : null));
+    for (const side of ['top','bottom']) {
+        const {name,wins,losses} = state.players[side];
+        const heading = document.createElement('h2');heading.textContent=name;panel.append(heading);
+        row('Season wins / losses',wins+' / '+losses);
+        row('Season win rate',wins+losses ? Math.round(100*wins/(wins+losses))+'%' : '—');
+        row('Average win time',duration(games.filter((g,i)=>winners[i]===side).map(g=>g.duration).filter(Number.isFinite)));
+        let streak=0,best=0;
+        for (const winner of winners) {streak=winner===side ? streak+1 : 0;best=Math.max(best,streak);}
+        row('Current / best win streak',streak+' / '+best);
+    }
+}
+function applyOptions() {
+    for (const [id,key,fallback] of [['screen-look','screenLook','butter'],['digit-face','digitFace','console']]) {
+        const select = byId(id);
+        select.value = state[key] || fallback;
+        document.body.dataset[key] = select.value;
+        select.onchange = () => {
+            state[key] = select.value;
+            document.body.dataset[key] = select.value;
+            saveState();
+        };
+    }
+    byId('show-journal').checked = state.showJournal !== false;
+    byId('keep-awake').checked = state.keepAwake !== false;
+    document.body.classList.toggle('hide-journal',state.showJournal===false);
+}
+byId('show-journal').onchange = event => { state.showJournal=event.target.checked;applyOptions();saveState(); };
+byId('keep-awake').onchange = async event => {
+    state.keepAwake=event.target.checked;saveState();
+    if (state.keepAwake) await requestWakeLock(); else if (wakeLock) await wakeLock.release();
+};
+byId('export-save').onclick = () => {
+    const url = URL.createObjectURL(new Blob([JSON.stringify({format:'Walshtronics Life Logger',version:1,state},null,2)],{type:'application/json'}));
+    const a=document.createElement('a');a.href=url;a.download='walshtronics-life-logger.json';a.click();
+    setTimeout(()=>URL.revokeObjectURL(url),10000);
+};
+byId('import-save').onchange = async event => {
+    try {
+        const file=event.target.files[0];if (!file) return;
+        const backup=JSON.parse(await file.text());
+        const data=backup.state;
+        if (backup.format!=='Walshtronics Life Logger'||backup.version!==1||!Array.isArray(data?.games)||!data.timer||!Number.isFinite(data.startingLife)||
+            !['top','bottom'].every(side=>typeof data.players?.[side]?.name==='string' && Number.isFinite(data.players[side].life) && Array.isArray(data.players[side].journal))||
+            !data.games.every(g=>g && typeof g.winner==='string' && typeof g.loser==='string' && Number.isFinite(g.duration))||
+            !Object.values(data.giants??{}).every(g=>Array.isArray(g?.held)&&g.held.every(k=>counterKinds.includes(k)))) throw Error();
+        if (confirm('Replace this device’s game, options and records with the backup?')) {
+            localStorage.setItem('walshtronicsLifeLogger',JSON.stringify(data));location.reload();
+        }
+    } catch { alert('Choose a valid Walshtronics Life Logger backup.'); }
+    event.target.value='';
+};
+applyOptions();
 
 render();
 setInterval(updateTimer, 1000);

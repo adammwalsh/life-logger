@@ -103,3 +103,15 @@ nav span {font-size:11px;letter-spacing:.02em}
 #device-menu button {color:#f3eee1}#device-menu button.active {background:#ffe5a1;color:#26251c}
 #device-menu[hidden] {display:none}
 .stat-card h2,.history-card h2 {color:#ffe5a1}
+
+.hide-journal .life-journal {display:none}
+#giant-kinds {display:grid;grid-template-columns:1fr 1fr}
+#giant-screen [aria-pressed=true] {background:#ffe5a1;color:#242130}
+#giant-screen button:disabled {opacity:.45}
+
+[data-screen-look=pastel] .player .life-container {background-color:color-mix(in srgb,var(--accent) 52%,#f1eee4)}
+[data-screen-look=dark] .player .life-container {background:#212127;color:#ffedbd}
+[data-screen-look=dark] .life-journal,[data-screen-look=dark] .combo-bubble {color:#ffedbd}
+[data-digit-face=mono] .life {font-family:ui-monospace,monospace}
+[data-digit-face=serif] .life {font-family:Georgia,serif}
+.stat-card select {min-height:42px;padding:5px 8px;border-radius:8px;font:inherit;max-width:65%}

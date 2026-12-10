@@ -60,7 +60,7 @@
 
 <section id="center">
 
-<button id="coin">Coin flip</button><button id="timer" aria-label="Pause or resume timer">00:00</button>
+<button id="open-giant">Giant</button><button id="timer" aria-label="Pause or resume timer">00:00</button>
 
 <button id="quick-new">New game</button></section>
 
@@ -85,7 +85,7 @@
 
 <div id="season-screen" class="hidden-page">
 
-<h1>Season record</h1>
+<h1>Stats</h1><div class="stat-card" id="match-stats"></div><h2>Edit season records</h2>
 
 <div class="stat-card">
 
@@ -129,11 +129,11 @@ Edit Sydney Record
 
 
 
-<!-- SETTINGS -->
+<section id="giant-screen" class="hidden-page"><h1>Crystalline Giant</h1><div class="stat-card"><button id="giant-top"></button><button id="giant-bottom"></button><h2 id="giant-count"></h2><p>At the beginning of combat on your turn, roll one missing counter.</p><button id="giant-roll">Roll counter</button><p id="giant-last" aria-live="polite"></p><button id="giant-undo">Undo</button><button id="giant-reset">Reset Giant</button></div><div class="stat-card"><h2>Adjust counters</h2><p>Tap a counter to add or remove it.</p><div id="giant-kinds"></div></div><button id="giant-back">Back to game</button></section>
 
 <div id="settings-screen" class="hidden-page">
 
-<h1>Settings</h1>
+<h1>Options</h1><div class="stat-card"><h2>Display</h2><label>Screen <select id="screen-look"><option value="butter">Butter LCD</option><option value="pastel">Player colors</option><option value="dark">Night display</option></select></label><label>Life digits <select id="digit-face"><option value="console">Console</option><option value="mono">Monospace</option><option value="serif">Classic serif</option></select></label></div><div class="stat-card"><h2>Gameplay</h2><label>Show life log <input type="checkbox" id="show-journal"></label><label>Keep screen awake <input type="checkbox" id="keep-awake"></label></div>
 
 <div class="stat-card">
 
@@ -161,7 +161,7 @@ Edit Sydney Record
 
 <div class="stat-card">
 
-<h2>Data</h2><button id="replay">Replay startup</button>
+<h2>Backup &amp; data</h2><button id="export-save">Export JSON backup</button><label>Restore backup <input type="file" accept=".json,application/json" id="import-save"></label><button id="replay">Replay startup</button>
 
 <button id="new-game">
 New Game
@@ -195,7 +195,7 @@ Reset Everything
 
 <button data-page="season">
 <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M7 3h10v5a5 5 0 01-10 0zM7 5H3v2a4 4 0 004 4m10-6h4v2a4 4 0 01-4 4m-5 2v6m-4 2h8"/></svg>
-<span>Season</span>
+<span>Stats</span>
 </button>
 
 <button data-page="history">
@@ -205,10 +205,10 @@ Reset Everything
 
 <button data-page="settings">
 <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 6h5m4 0h9M3 12h11m4 0h3M3 18h3m4 0h11"/><circle cx="10" cy="6" r="2"/><circle cx="16" cy="12" r="2"/><circle cx="8" cy="18" r="2"/></svg>
-<span>Settings</span>
+<span>Options</span>
 </button>
 
-</nav>
+<button data-page="giant">Giant</button></nav>
 
 
 
