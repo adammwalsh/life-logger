@@ -82,3 +82,24 @@ nav span {font-size:11px;letter-spacing:.02em}
 [data-part=gleam] {transform:translateX(-100px)}
 @media(max-height:630px){.case-label{min-height:16px}.case-label b{font-size:13px}.player{padding-block:5px;gap:4px}.life{font-size:clamp(36px,9vh,56px)}#center button{min-height:36px}.life-journal{top:10px}}
 @media(min-width:600px){#app{border-inline:1px solid #7c6e8d;box-shadow:0 0 75px #3b2c492f}}
+
+/* Pocket Console casing and face-to-face controls. */
+:root,body {background:#101014;--shell:#28282e;--gold:#ffe5a1}
+#app {position:relative;background:linear-gradient(115deg,#323239,#16161b 45%,#25252b);border:1px solid #424249;padding-right:clamp(27px,6vw,34px);box-shadow:inset 2px 2px 2px #ffffff14,inset -3px -3px 6px #070709}
+.case-label {color:#ffe5a1;padding-block:4px}
+.case-label b {color:#f7f4ec}
+#game-screen,.player {background:transparent;box-shadow:none}
+#game-screen {padding:0;gap:0}
+.player {padding:0;gap:0;border-radius:0;overflow:visible}
+.keys {order:1;grid-template-columns:repeat(2,minmax(48px,1fr));align-self:center;width:82%;max-width:310px;padding-block:clamp(8px,2vh,18px);gap:16px}
+.keys .tap-zone {min-height:clamp(44px,7vh,68px);border-radius:16px;background:var(--accent);box-shadow:inset 0 2px 1px #ffffff52,inset 0 -3px 2px #0002,0 3px 0 #09090c;touch-action:none;-webkit-touch-callout:none;user-select:none}
+.keys .tap-zone:active {transform:translateY(2px);box-shadow:inset 0 1px 3px #0004}
+.player .life-container {max-height:none;border-radius:0 0 15px 15px;border:5px solid #37373d;border-top:0;background-color:#f4edcc;color:#272820}
+.player .life-container:after {border-color:#817d531f}
+#center {border-radius:0;border-inline:5px solid #37373d;background:#29292f}
+#center #timer {color:#ffe5a1}
+#side-menu {position:absolute;right:1px;top:50%;transform:translateY(-50%);z-index:4;min-width:25px;min-height:64px;padding:5px 2px;border-radius:6px;writing-mode:vertical-rl;background:#ffe5a1;color:#28251d;font-size:12px;letter-spacing:.06em}
+#device-menu {position:absolute;z-index:4;right:29px;top:50%;transform:translateY(-50%);display:grid;grid-template-columns:repeat(2,76px);padding:8px;background:#323239;box-shadow:0 5px 25px #0008;border:1px solid #55555b}
+#device-menu button {color:#f3eee1}#device-menu button.active {background:#ffe5a1;color:#26251c}
+#device-menu[hidden] {display:none}
+.stat-card h2,.history-card h2 {color:#ffe5a1}

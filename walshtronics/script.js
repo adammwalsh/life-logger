@@ -9,14 +9,14 @@ const DEFAULT_STATE = {
     players: {
         top: {
             name: "Sydney",
-            life: 20,
+            life: 40,
             wins: 0,
             losses: 0,
             journal: []
         },
         bottom: {
             name: "Adam",
-            life: 20,
+            life: 40,
             wins: 0,
             losses: 0,
             journal: []
@@ -30,7 +30,7 @@ const DEFAULT_STATE = {
     },
 
     games: [],
-    startingLife: 20
+    startingLife: 40
 };
 
 let state = loadState();
@@ -125,7 +125,22 @@ createJournal("bottom");
 
 for (const [player, panel] of [["top", topPlayer], ["bottom", bottomPlayer]]) {
     for (const button of panel.querySelectorAll("[data-step]")) {
-        button.onclick = () => changeLife(player, Number(button.dataset.step));
+        const step = Number(button.dataset.step);
+        let holdTimer;
+        button.onpointerdown = event => {
+            if (!event.isPrimary || event.button !== 0 || gameOverVisible()) return;
+            button.setPointerCapture(event.pointerId);
+            changeLife(player, step);
+            if (gameOverVisible()) return;
+            holdTimer = setTimeout(() => {
+                if (!gameOverVisible()) changeLife(player, step * 4);
+            }, 550);
+        };
+        button.onlostpointercapture = button.onpointercancel = button.onpointerup = () => clearTimeout(holdTimer);
+        button.oncontextmenu = event => event.preventDefault();
+        button.onclick = event => {
+            if (event.detail === 0 && !gameOverVisible()) changeLife(player, step);
+        };
     }
 }
 /* ============================================================
@@ -602,10 +617,25 @@ function setupUI() {
 
     }
     
+    const menu = document.getElementById("device-menu");
+    const menuKey = document.getElementById("side-menu");
+    function toggleMenu(open) {
+        menu.hidden = !open;
+        menuKey.setAttribute("aria-expanded", String(open));
+    }
+    menuKey.onclick = () => toggleMenu(menu.hidden);
+    document.addEventListener("keydown", event => {
+        if (event.key === "Escape" && !menu.hidden) {
+            toggleMenu(false);
+            menuKey.focus();
+        }
+    });
+
     // Setup navigation
     navButtons.forEach(button => {
         button.onclick = (e) => {
             e.preventDefault();
+            toggleMenu(false);
             navigateTo(button.dataset.page);
         };
     });
@@ -622,7 +652,7 @@ function setupSettingsButtons() {
         const field = document.getElementById("name-" + side);
         const color = document.getElementById("color-" + side);
         const panel = side === "top" ? topPlayer : bottomPlayer;
-        color.value = state.players[side].color || (side === "top" ? "#f6bacd" : "#aabbf1");
+        color.value = state.players[side].color || (side === "top" ? "#f6bacd" : "#7189c9");
         function applyColor() {
             panel.style.setProperty("--accent", color.value);
             const [r, g, b] = color.value.slice(1).match(/../g).map(channel => {

@@ -11,7 +11,7 @@
 
 <title>Life Logger</title>
 
-<meta name="theme-color" content="#b9a3d5">
+<meta name="theme-color" content="#19191e">
 
 <link rel="manifest" href="manifest.json">
 <link rel="stylesheet" href="style.css">
@@ -43,7 +43,7 @@
 
 <section id="sydney" class="player top">
 
-    <div class="keys"><button data-step="-5">−5</button><button class="tap-zone minus" data-step="-1" aria-label="Sydney minus one">−</button><button class="tap-zone plus" data-step="1" aria-label="Sydney plus one">+</button><button data-step="5">+5</button></div>
+    <div class="keys"><button class="tap-zone minus" data-step="-1" aria-label="Sydney minus one">−</button><button class="tap-zone plus" data-step="1" aria-label="Sydney plus one">+</button></div>
 
     <div class="life-container">
 
@@ -66,7 +66,7 @@
 
 <section id="adam" class="player bottom">
 
-    <div class="keys"><button data-step="-5">−5</button><button class="tap-zone minus" data-step="-1" aria-label="Adam minus one">−</button><button class="tap-zone plus" data-step="1" aria-label="Adam plus one">+</button><button data-step="5">+5</button></div>
+    <div class="keys"><button class="tap-zone minus" data-step="-1" aria-label="Adam minus one">−</button><button class="tap-zone plus" data-step="1" aria-label="Adam plus one">+</button></div>
 
     <div class="life-container">
 
@@ -137,7 +137,7 @@ Edit Sydney Record
 
 <div class="stat-card">
 
-<h2>Players</h2><label>Top <input id="name-top" maxlength="24"></label><label>Bottom <input id="name-bottom" maxlength="24"></label>
+<h2>Players</h2><p>Tap a life key for 1. Hold it for 5.</p><label>Top <input id="name-top" maxlength="24"></label><label>Bottom <input id="name-bottom" maxlength="24"></label>
 <label>Top color <input type="color" id="color-top"></label>
 <label>Bottom color <input type="color" id="color-bottom"></label>
 </div><div class="stat-card"><h2>Starting life</h2><p>Applies to the next game.</p>
@@ -184,7 +184,8 @@ Reset Everything
 
 
 
-<nav>
+<button id="side-menu" aria-expanded="false" aria-controls="device-menu">Menu</button>
+<nav id="device-menu" aria-label="Device menu" hidden>
 
 
 <button data-page="game" class="active">
