@@ -59,10 +59,9 @@ button:focus-visible,select:focus-visible,input:focus-visible { outline:3px soli
 }
 .wordmark {
     width:clamp(90px,28vw,125px); aspect-ratio:395 / 67;
-    background:url(mark-w.png) center/contain no-repeat,
-        url(mark-letters.png) center/contain no-repeat, url(mark-dot.png) center/contain no-repeat;
-    filter:brightness(0) invert(.96);
+    fill:#f7f6f4; display:block;
 }
+.logo-definitions { position:absolute; overflow:hidden; pointer-events:none }
 .product { display:flex; align-items:center; gap:16px; font-weight:700; font-size:10px; text-transform:uppercase; letter-spacing:.19em; color:#e3e0dc }
 .product i { display:inline-block; width:5px; height:12px; background:var(--blue); transform:skew(-20deg); box-shadow:-7px 0 var(--pink),7px 0 var(--butter) }
 .grille { height:clamp(13px,2.6dvh,29px); display:grid; place-items:center }
@@ -309,15 +308,11 @@ dialog p { margin-bottom:22px }
 @keyframes prize { from { opacity:0; transform:translateY(8px) scale(.65) rotate(-10deg) } }
 @keyframes enter { from { opacity:0; transform:translateY(5px) } }
 
-#boot { position:fixed;inset:0;background:white;display:grid;place-items:center;z-index:20 }
-.startup-stage {width:min(94vw,490px);overflow:visible;visibility:hidden;transform:translateY(-6%)}
-.ready .startup-stage {visibility:visible}
-[data-part=flight],[data-part=outbound],[data-part=return],[data-part=body],[data-part=settle] {transform-origin:40px 58px}
-[data-part=dot] {transform-origin:321px 19px}
-[data-part=gleam] {transform:translateX(-100px)}
-#boot { cursor:pointer; touch-action:manipulation; -webkit-tap-highlight-color:transparent }
-.startup-stage { pointer-events:none }
-
+#boot {
+    position:fixed; inset:0; background:#fff; display:grid; place-items:center;
+    z-index:20; cursor:pointer; touch-action:manipulation; -webkit-tap-highlight-color:transparent;
+}
+.startup-stage { width:min(94vw,510px,107dvh); display:block; overflow:visible; pointer-events:none }
 @media (min-width:530px) and (min-height:650px) {
     #app {
         height:min(calc(100dvh - 44px),935px); width:min(450px, max(390px,53dvh)); border-radius:37px;

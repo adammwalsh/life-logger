@@ -1,92 +1,88 @@
-// All positions use the coordinates of the approved 395 × 67 wordmark.
-async function animateWordmark() {
-    const boot = document.getElementById('boot');
-    const app = document.getElementById('app');
-    const find = name => boot.querySelector('[data-part="' + name + '"]');
-    boot.hidden = false;
-    app.inert = true;
-    boot.classList.remove('ready');
-    const running = [];
-    let skipped = false;
-    function skip() {
-        skipped = true;
-        for (const motion of running) motion.finish();
-        boot.hidden = true;
-        app.inert = false;
+// All parts share one clock, including the leading edge of the ink.
+function animateWordmark() {
+    const get = id => document.getElementById(id);
+    const boot = get('boot'), app = get('app');
+    if (!boot.hidden) return;
+    const w = get('jump-w'), dot = get('pop-dot'), motion = get('logo-motion');
+    const strokes = Array.from(get('ribbons').children);
+    const reveal = get('reveal').firstElementChild;
+    const finished = get('finished'), gloss = get('gloss');
+    const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const duration = still ? 700 : 5000;
+    const clamp = x => Math.max(0, Math.min(1,x));
+    const ease = x => x*x*(3-2*x);
+    const set = (node, key, value) => node.setAttribute(key, value);
+    function pose(node, x, y, angle, sx, sy, cx, cy) {
+        set(node,'transform','translate('+(cx+x)+' '+(cy+y)+') rotate('+angle+') scale('+sx+' '+sy+') translate('+(-cx)+' '+(-cy)+')');
     }
-    boot.onclick = skip;
-    boot.onkeydown = event => {
-        if (['Enter',' ','Escape'].includes(event.key)) {
-            event.preventDefault();
-            skip();
-        }
-    };
-    function animate(element, frames, duration, delay = 0, easing = 'linear') {
-        const motion = element.animate(frames, { duration, delay, easing, fill: 'both' });
-        running.push(motion);
-        return motion.finished;
-    }
-    function flight(element, from, to, height, duration, delay, lean) {
-        const frames = Array.from({length: 41}, (_, i) => {
-            const t = i / 40;
-            const ease = t * t * (3 - 2 * t);
-            const x = from[0] + (to[0] - from[0]) * ease;
-            const y = from[1] + (to[1] - from[1]) * t - 4 * height * t * (1 - t);
-            const angle = lean * Math.sin(2 * Math.PI * t);
-            return { transform: `translate(${x}px, ${y}px) rotate(${angle}deg)` };
-        });
-        return animate(element, frames, duration, delay);
-    }
-    const move = find('flight'), body = find('body'), dot = find('dot');
-    try {
-        await Promise.all(Array.from(boot.querySelectorAll('image')).map(img => {
-            const asset = new Image();
-            asset.src = img.getAttribute('href');
-            return asset.decode().catch(() => {});
-        }));
-        if (skipped) return;
-        boot.classList.add('ready');
-        if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
-            await animate(boot, [{opacity:1},{opacity:1}], 700);
-        } else {
-            const curtain = find('curtain'), gleam = find('gleam'), trail = find('trail');
-            // Start on the right. The letters emerge behind the trailing edge of the W.
-            const sweep = 'cubic-bezier(.55,.015,.15,1)';
-            // The clip edge and the trails track the same eased flight as the ink.
-            const track = (offset) => [
-                {transform:`translateX(${157 + offset}px)`, easing:'ease-out'},
-                {transform:`translateX(${163 + offset}px)`, offset:.22, easing:sweep},
-                {transform:`translateX(${offset - 3}px)`, offset:.87, easing:'ease-out'},
-                {transform:`translateX(${offset}px)`}
-            ];
-            animate(move, track(0), 970, 260);
-            animate(curtain, [{transform:'translateX(395px)'},{transform:'translateX(64px)'}],750,450,'ease-in-out');
-            animate(trail, track(0), 970, 260);
-            animate(trail,[{opacity:0},{opacity:.95,offset:.36},{opacity:.85,offset:.70},{opacity:0}],750,450);
-            // Keep the landing shoe aligned with the top of the i stem (x322, y22).
-            flight(find('outbound'),[0,0],[273,-36],85,740,1680,13);
-            flight(find('return'),[0,0],[-273,36],92,870,2530,-15);
-            animate(body,[
-                {transform:'scale(1,1)'},
-                {transform:'scale(1.13,.77)',offset:.12},
-                {transform:'scale(.92,1.12)',offset:.23},
-                {transform:'scale(1,1)',offset:.62},
-                {transform:'scale(1,1)',offset:.81},
-                {transform:'scale(1.19,.69)',offset:.87},
-                {transform:'scale(.94,1.1)',offset:.97},
-                {transform:'scale(1,1)'}
-            ],1040,1500);
-            animate(find('settle'),[{transform:'scale(1,1)'},{transform:'scale(1.13,.85)',offset:.3},{transform:'scale(.98,1.04)',offset:.7},{transform:'scale(1,1)'} ],240,3400);
-            animate(dot,[{opacity:0,transform:'translateY(12px) scale(.35)'},{opacity:1,offset:.10},
-                {transform:'translateY(-29px) scale(1.04)',offset:.43},{transform:'translateY(1px) scale(1,.87)',offset:.78},
-                {transform:'translateY(-4px)',offset:.91},{opacity:1,transform:'none'}],980,2420,'ease-out');
-            animate(gleam,[{transform:'translateX(-100px)'},{transform:'translateX(460px)'}],830,3650,'ease-in-out');
-            await animate(boot,[{opacity:1},{opacity:0}],180,4820);
-        }
-    } finally {
+    let frame, origin;
+    function closeBoot() {
+        cancelAnimationFrame(frame);
         boot.hidden = true;
         app.inert = false;
         boot.onclick = boot.onkeydown = null;
-        running.forEach(motion => motion.cancel());
     }
+    function draw(t) {
+        const phase = (start, length) => clamp((t-start)/length);
+        const smooth = (start, length) => ease(phase(start,length));
+        boot.style.opacity = 1-smooth(duration-180,180);
+        if (still || t >= 3650) {
+            set(motion,'visibility','hidden');
+            set(finished,'visibility','visible');
+            set(gloss,'gradientTransform','translate('+(-142+580*(still ? 0 : smooth(3650,850)))+' 0)');
+            return;
+        }
+        set(motion,'visibility','visible');
+        set(finished,'visibility','hidden');
+        const pull = smooth(360,625);
+        let x = 158+9*smooth(195,165)-170*pull+3*smooth(985,150);
+        let y = 0, angle = 0;
+        let squash = .07*smooth(195,165)-.12*smooth(360,185)+.05*smooth(545,440);
+        if (t < 1420) {
+            const edge = 64+333*smooth(915,480);
+            set(reveal,'width',edge);
+            const strength = smooth(380,205)*(1-smooth(1170,235));
+            set(get('ribbons'),'opacity',strength);
+            strokes.forEach((path,i) => {
+                const start = Math.max(x+69-i*3,edge-1);
+                const end = Math.max(start,Math.min(399,231+166*smooth(630,625))- [17,0,30][i]*(1-smooth(1080,240)));
+                const h = 25+9*i;
+                set(path,'d','M'+start+' '+h+' H'+(start+(end-start)*strength));
+            });
+        } else {
+            set(reveal,'width',395);
+            set(get('ribbons'),'opacity',0);
+        }
+        const out = phase(1590,820), back = phase(2510,885);
+        x += 274.5*(ease(out)-ease(back));
+        y = -37.5*(out-back)-354*out*(1-out)-381*back*(1-back);
+        angle = 9*(smooth(2220,190)-smooth(2510,185))+10*Math.sin(2*Math.PI*out)-12*Math.sin(2*Math.PI*back);
+        squash += .20*smooth(1380,165)-.29*smooth(1545,135)+.09*smooth(1680,190)
+            +.21*smooth(2410,64)-.29*smooth(2474,110)+.08*smooth(2584,165)
+            +.16*smooth(3395,72)-.20*smooth(3467,86)+.04*smooth(3553,95);
+        pose(w,x,y,angle,1+squash*.72,1-squash,47,59);
+        const pop = phase(2510,525), bounce = phase(3035,272);
+        const size = smooth(2510,105);
+        const squish = .18*(smooth(3000,45)-smooth(3045,65));
+        pose(dot,0,10*(1-pop)-131*pop*(1-pop)-24*bounce*(1-bounce),0,
+            size*(1+squish),size*(1-squish),321.5,12.8);
+    }
+    function tick(now) {
+        origin ??= now;
+        const elapsed = now-origin;
+        if (elapsed >= duration) return closeBoot();
+        draw(elapsed);
+        frame = requestAnimationFrame(tick);
+    }
+    draw(0);
+    boot.hidden = false;
+    app.inert = true;
+    boot.onclick = closeBoot;
+    boot.onkeydown = event => {
+        if (['Enter',' ','Escape'].includes(event.key)) {
+            event.preventDefault();
+            closeBoot();
+        }
+    };
+    frame = requestAnimationFrame(tick);
 }
