@@ -1,6 +1,7 @@
 const prefix = 'walshtronics-' + self.registration.scope + '-';
-const cacheName = prefix + '2026-12-11-5';
+const cacheName = prefix + '2026-12-11-6';
 const files = ['./', './index.html', './style.css', './script.js', './manifest.json',
+    './walsh-180.png', './walsh-192.png', './walsh-512.png',
     './startup.js', './fonts/display.woff2',
     './icon-192-maskable.png', './icon-512-maskable.png'];
 self.addEventListener('install', event => {

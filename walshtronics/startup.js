@@ -48,6 +48,12 @@ function animateWordmark() {
             ((1-u)*speed(a)-u*speed(b));
         return [x,...[2,3,4].map(j=>mix(a[j],b[j],ease(u)))];
     }
+    // A few pixel-sized glints echo the plus and minus on the app icon.
+    function glint(x,y,unit,ink,plus) {
+        ctx.fillStyle = ink;
+        ctx.fillRect(x-2.5*unit,y-unit/2,5*unit,unit);
+        if (plus) ctx.fillRect(x-unit/2,y-2.5*unit,unit,5*unit);
+    }
     function draw(time) {
         const t = still ? 1800 : time;
         const phase = (start,end) => clamp((t-start)/(end-start));
@@ -71,7 +77,7 @@ function animateWordmark() {
             ctx.save();
             ctx.globalAlpha = fade;
             ctx.lineWidth = 11.5;
-            ctx.lineCap = 'round';
+            ctx.lineCap = 'butt';
             colors.forEach((color,i)=>{
                 const h = 22+i*11;
                 const inner = x+47+(21-(52+(h-59)/sy)*21/52)*sx;
@@ -80,6 +86,9 @@ function animateWordmark() {
                 ctx.beginPath(); ctx.moveTo(start,h);
                 ctx.lineTo(start+Math.max(0,end-start)*fade,h);
                 ctx.strokeStyle = color; ctx.stroke();
+                ctx.fillStyle = color;
+                ctx.fillRect(end-.4,h-3.5,4,7);
+                if (end-start > 38) ctx.fillRect(end+8,h-2,4,4);
             });
             ctx.restore();
         }
@@ -98,6 +107,15 @@ function animateWordmark() {
         ctx.translate(47+x,59+y); ctx.rotate(angle*Math.PI/180);
         ctx.scale(sx,sy); ctx.translate(-47,-59);
         ctx.fill(w); ctx.restore();
+        if (t > 952 && t < 1192) {
+            const spread = 1-Math.pow(1-phase(952,1192),3);
+            const size = soft(952,1006)*(1-soft(1064,1192));
+            ctx.save();
+            glint(331+24*spread,10-27*spread,3.2*size,colors[2],true);
+            glint(332+34*spread,12-10*spread,2.6*size,colors[0],false);
+            glint(318-16*spread,5-32*spread,2.1*size,colors[1],true);
+            ctx.restore();
+        }
         if (t > 925) {
             const lift = phase(925,1128);
             const rise = arc(lift,28)+arc(phase(1128,1220),6)+arc(phase(1220,1270),1.5);
