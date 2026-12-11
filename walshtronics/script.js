@@ -1,932 +1,604 @@
-/* ============================================================
-   LIFE LEDGER V2
-   PART 1
-   Core State / Input / Combo Engine
-============================================================ */
-document.addEventListener("DOMContentLoaded", () => {
+(() => {
+'use strict';
 
-const DEFAULT_STATE = {
-    players: {
-        top: {
-            name: "Sydney",
-            life: 40,
-            wins: 0,
-            losses: 0,
-            journal: []
-        },
-        bottom: {
-            name: "Adam",
-            life: 40,
-            wins: 0,
-            losses: 0,
-            journal: []
+const byId = id => document.getElementById(id);
+const sides = ['top', 'bottom'];
+const tags = { top: 'sydney', bottom: 'adam' };
+const colors = { top: '#f6bacd', bottom: '#819de0' };
+const HOLD_MS = 550;
+const BURST_MS = 700;
+const counterKinds = ['Flying','First strike','Deathtouch','Hexproof','Lifelink','Menace','Reach','Trample','Vigilance','+1/+1'];
+const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+const panels = {};
+const timer = byId('timer');
+const clock = timer.querySelector('span');
+const gameOver = byId('game-over');
+const restart = byId('start-dialog');
+const menu = byId('device-menu');
+const menuKey = byId('side-menu');
+const pages = Object.fromEntries(['game','giant','season','history','settings'].map(id => [id, byId(id + '-screen')]));
+let currentPage = 'game';
+let giantSide = 'bottom';
+
+function newTimer() { return { running: false, elapsed: 0, startTime: null, paused: false }; }
+function newPlayer(name) { return {name, life: 40, wins: 0, losses: 0, journal: []}; }
+function defaults() {
+    return {players: {top: newPlayer('Sydney'), bottom: newPlayer('Adam')},
+        timer: newTimer(), games: [], startingLife: 40, activeStartLife: 40, giants: {}};
+}
+
+// Full saves keep the original JSON format. A much smaller, revision-bound
+// checkpoint covers live scoring without copying or rewriting the archive.
+const MAIN = 'walshtronicsLifeLogger';
+const LIVE = MAIN + '.play';
+let frame = 0, task = 0, dirty = false, blocked = false;
+const warning = byId('save-error');
+function storageWarning(message = 'Couldn’t save. Export a backup in Options before closing.') {
+    warning.textContent = message;
+    warning.hidden = false;
+}
+function normalize(data) {
+    const fresh = defaults();
+    const result = {...fresh, ...data, players: {}, timer: {...fresh.timer, ...data.timer}};
+    for (const side of sides) {
+        result.players[side] = {...fresh.players[side], ...data.players?.[side]};
+    }
+    result.activeStartLife ??= result.startingLife;
+    return result;
+}
+function readState() {
+    try {
+        const data = normalize(JSON.parse(localStorage.getItem(MAIN)) || {});
+        const live = JSON.parse(localStorage.getItem(LIVE));
+        if (live && live.revision === data.revision) {
+            for (const side of sides) Object.assign(data.players[side], live.players[side]);
+            data.timer = live.timer;
         }
-    },
-
-    timer: {
-        running: false,
-        elapsed: 0,
-        startTime: null
-    },
-
-    games: [],
-    activeStartLife: null,
-    startingLife: 40
-};
-
-let state = loadState();
-let lastState = state.undo || null;
-
-
-/* ============================================================
-   Elements
-============================================================ */
-
-const topPlayer = document.getElementById("sydney");
-const bottomPlayer = document.getElementById("adam");
-
-const topLife = document.getElementById("sydney-life");
-const bottomLife = document.getElementById("adam-life");
-
-const topName = document.getElementById("sydney-name");
-const bottomName = document.getElementById("adam-name");
-
-const timer = document.getElementById("timer");
-
-const gameOver = document.getElementById("game-over");
-const winnerText = document.getElementById("winner-text");
-const finalTime = document.getElementById("final-time");
-
-
-/* ============================================================
-   Floating Combo State
-============================================================ */
-
-const combo = {
-
-    top:{
-        amount:0,
-        startLife:null,
-        timer:null
-    },
-
-    bottom:{
-        amount:0,
-        startLife:null,
-        timer:null
-    }
-
-};
-
-
-/* ============================================================
-   Create Floating Combo Indicators
-============================================================ */
-
-function createComboBubble(player){
-
-    const bubble=document.createElement("div");
-
-    bubble.className="combo-bubble";
-
-    bubble.id=player+"-combo";
-
-    bubble.style.opacity=0;
-
-    document
-        .getElementById(player==="top"?"sydney":"adam")
-        .appendChild(bubble);
-
-}
-
-createComboBubble("top");
-createComboBubble("bottom");
-
-function createJournal(player){
-
-    const journal=document.createElement("div");
-
-    journal.className="life-journal";
-
-    journal.id=player+"-journal";
-
-    document
-        .getElementById(player==="top"?"sydney":"adam")
-        .appendChild(journal);
-
-}
-
-createJournal("top");
-createJournal("bottom");
-
-
-/* ============================================================
-   Tap Controls
-============================================================ */
-
-for (const [player, panel] of [["top", topPlayer], ["bottom", bottomPlayer]]) {
-    for (const button of panel.querySelectorAll("[data-step]")) {
-        const step = Number(button.dataset.step);
-        let holdTimer;
-        button.onpointerdown = event => {
-            if (!event.isPrimary || event.button !== 0 || gameOverVisible()) return;
-            button.setPointerCapture(event.pointerId);
-            changeLife(player, step);
-            if (gameOverVisible()) return;
-            holdTimer = setTimeout(() => {
-                if (!gameOverVisible()) changeLife(player, step * 4);
-            }, 550);
-        };
-        button.onlostpointercapture = button.onpointercancel = button.onpointerup = () => clearTimeout(holdTimer);
-        button.oncontextmenu = event => event.preventDefault();
-        button.onclick = event => {
-            if (event.detail === 0 && !gameOverVisible()) changeLife(player, step);
-        };
+        return data;
+    } catch {
+        blocked = true;
+        storageWarning('Couldn’t read the saved game. Restore a backup in Options. The original save is untouched.');
+        return defaults();
     }
 }
-/* ============================================================
-   Combo Bubble
-============================================================ */
-
-function updateComboBubble(player){
-
-    const bubble = document.getElementById(player + "-combo");
-
-    bubble.getAnimations().forEach(animation => animation.cancel());
-    const value = combo[player].amount;
-
-    if(value === 0){
-
-        bubble.textContent = "";
-        bubble.style.opacity = 0;
-        bubble.style.transform = "translate(-50%,-20%)";
-
-        return;
-
-    }
-
-    bubble.textContent = (value > 0 ? "+" : "") + value;
-
-    bubble.style.opacity = 1;
-    bubble.style.transform = "translate(-50%,-80%)";
-
-    bubble.animate([
-        {
-            transform: "translate(-50%,-40%) scale(.9)",
-            opacity: .3
-        },
-        {
-            transform: "translate(-50%,-80%) scale(1.15)",
-            opacity: 1
-        }
-    ],{
-        duration: 120,
-        fill: "forwards"
-    });
-
+let state = readState();
+function cancelWrite() {
+    if (frame) cancelAnimationFrame(frame);
+    if (task) clearTimeout(task);
+    frame = task = 0;
 }
-function commitCombo(player){
-
-    clearTimeout(combo[player].timer);
-    combo[player].timer = null;
-
-    if(gameOverVisible()) return;
-
-    if(combo[player].amount === 0) {
-        combo[player].startLife = null;
-        return;
+function saveState() {
+    cancelWrite();
+    dirty = false;
+    if (blocked) return;
+    try {
+        const revision = (state.revision || 0) + 1;
+        localStorage.setItem(MAIN, JSON.stringify({...state, revision}));
+        state.revision = revision;
+        localStorage.removeItem(LIVE);
+        warning.hidden = true;
+    } catch {
+        // A partial save must never get attached to the wrong match.
+        blocked = true;
+        storageWarning();
     }
-
-    state.players[player].journal.push({
-
-        start: combo[player].startLife,
-        change: combo[player].amount,
-        end: state.players[player].life
-
-    });
-
-    const bubble = document.getElementById(player + "-combo");
-
-    bubble.getAnimations().forEach(a => a.cancel());
-
-    bubble.style.opacity = 0;
-    bubble.style.transform = "translate(-50%,-50%)";
-    bubble.textContent = "";
-
-    combo[player].amount = 0;
-    combo[player].startLife = null;
-
-    saveState();
-
 }
-function renderJournal(player){
-
-    const panel = document.getElementById(player + "-journal");
-
-    panel.innerHTML = "";
-
-    const entries = state.players[player].journal;
-
-    entries.slice(-3).forEach(entry => {
-
-        const row = document.createElement("div");
-
-        row.className = "journal-row";
-
-        row.innerHTML = `
-            <span class="old-life">${Number(entry.start)}</span>
-            <span class="change">${entry.change > 0 ? "+" : ""}${Number(entry.change)}</span>
-        `;
-
-        panel.appendChild(row);
-
-    });
-
-    const current = document.createElement("div");
-
-    current.className = "journal-current";
-    current.textContent = state.players[player].life;
-
-    panel.appendChild(current);
-
+function writePlay() {
+    cancelWrite();
+    if (!dirty || blocked) return;
+    const players = {};
+    for (const side of sides) {
+        const {life, journal} = state.players[side];
+        players[side] = {life, journal};
+    }
+    try {
+        localStorage.setItem(LIVE, JSON.stringify({revision: state.revision, players, timer: state.timer}));
+        dirty = false;
+        warning.hidden = true;
+    } catch { storageWarning(); }
 }
-/* ============================================================
-   Life Change
-============================================================ */
-
-function changeLife(player,amount){
-
-    lastState=JSON.stringify(state);
-
-    if(!state.timer.running && !state.timer.paused){
-
-        state.timer.running=true;
-
-        state.timer.startTime=Date.now();
-
+function schedulePlay() {
+    dirty = true;
+    if (!frame && !task) {
+        frame = requestAnimationFrame(() => {
+            frame = 0;
+            task = setTimeout(writePlay, 0);
+        });
     }
-
-    if(combo[player].startLife===null){
-
-        combo[player].startLife=
-            state.players[player].life;
-
-    }
-
-    state.players[player].life+=amount;
-
-    combo[player].amount+=amount;
-
-    updateComboBubble(player);
-
-    clearTimeout(combo[player].timer);
-
-    combo[player].timer=setTimeout(()=>{
-
-        commitCombo(player);
-
-        render();
-
-    },700);
-
-    checkWinner();
-
-    saveState();
-
-    render();
-
 }
-
-
-
-function checkWinner(){
-
-    let winner = null;
-    let loser = null;
-
-
-    if(state.players.top.life <= 0){
-
-        winner = "bottom";
-        loser = "top";
-
-    }
-
-
-    if(state.players.bottom.life <= 0){
-
-        winner = "top";
-        loser = "bottom";
-
-    }
-
-
-    if(winner){
-
-        finishGame(winner, loser);
-
-    }
-
+function signed(n) { return (n > 0 ? '+' : '') + String(n).replace('-', '−'); }
+function formatTime(seconds) {
+    return String(Math.floor(seconds / 60)).padStart(2,'0') + ':' + String(seconds % 60).padStart(2,'0');
 }
-
-
-
-function finishGame(winner, loser){
-    document.getElementById("undo-button").disabled = false;
-
-    state.undo = lastState;
+let clockTick = 0;
+function updateTimer() {
+    clearTimeout(clockTick);
+    const t = state.timer;
+    if (t.running) {
+        const ms = Math.max(0, Date.now() - t.startTime);
+        t.elapsed = Math.floor(ms / 1000);
+        if (!document.hidden) clockTick = setTimeout(updateTimer, 1005 - ms % 1000);
+    }
+    const value = formatTime(t.elapsed);
+    if (clock.textContent !== value) clock.textContent = value;
+    const mode = t.running ? 'running' : t.paused ? 'paused' : 'ready';
+    if (timer.dataset.mode !== mode) {
+        timer.dataset.mode = mode;
+        timer.setAttribute('aria-label', t.running ? 'Pause timer' : t.paused ? 'Resume timer' : 'Start timer');
+    }
+}
+function startClock() {
+    const t = state.timer;
+    t.startTime = Date.now() - t.elapsed * 1000;
+    t.running = true;
+    t.paused = false;
     updateTimer();
+}
+timer.onclick = () => {
+    if (state.timer.running) {
+        updateTimer();
+        state.timer.running = false;
+        state.timer.paused = true;
+        updateTimer();
+    } else startClock();
+    schedulePlay();
+};
 
-
-    state.timer.running = false;
-
-
-    state.players[winner].wins++;
-    state.players[loser].losses++;
-
-
-    state.games.push({
-
-        winner:
-        state.players[winner].name,
-
-        loser:
-        state.players[loser].name,
-
-        winnerSide: winner,
-        startLife: state.activeStartLife,
-        finishedAt: new Date().toISOString(),
-        winnerLife: state.players[winner].life,
-        loserLife: state.players[loser].life,
-        duration: state.timer.elapsed,
-
-        date:
-        new Date().toLocaleDateString()
-
-    });
-
-
-    winnerText.textContent =
-    "🏆 " + state.players[winner].name + " Wins!";
-
-
-    finalTime.textContent =
-    "Time: " + formatTime(state.timer.elapsed);
-
-
-    gameOver.classList.remove("hidden");
-
-
-    saveState();
-
+// Short synthesized clicks are opt-in. All visual feedback works in silence.
+let audio;
+function feedback(full = false) {
+    if (state.vibration !== false && navigator.vibrate && navigator.userActivation?.hasBeenActive) {
+        try { navigator.vibrate(full ? 18 : 8); } catch {}
+    }
+    if (!state.keySounds || !window.AudioContext) return;
+    try {
+        audio ??= new AudioContext({latencyHint:'interactive'});
+        if (audio.state === 'suspended') audio.resume().catch(() => {});
+        const t = audio.currentTime;
+        const click = audio.createOscillator();
+        const envelope = audio.createGain();
+        click.type = 'triangle';
+        click.frequency.setValueAtTime(full ? 960 : 660, t);
+        click.frequency.exponentialRampToValueAtTime(125, t + .038);
+        envelope.gain.setValueAtTime(.001, t);
+        envelope.gain.exponentialRampToValueAtTime(.14, t + .002);
+        envelope.gain.exponentialRampToValueAtTime(.001, t + .04);
+        click.connect(envelope).connect(audio.destination);
+        click.start(t);
+        click.stop(t + .042);
+    } catch { /* Some devices restrict sound until a user gesture. */ }
 }
 
+function paintLife(side) {
+    const {life} = panels[side];
+    const value = String(state.players[side].life);
+    life.firstChild.data = value;
+    const digits = String(Math.max(2, value.length));
+    if (life.dataset.digits !== digits) life.dataset.digits = digits;
+}
+function drawJournal(side) {
+    const {log, undo} = panels[side];
+    const entries = state.players[side].journal;
+    undo.hidden = !entries.length;
+    const lines = document.createDocumentFragment();
+    for (let i = entries.length - 1; i >= 0 && lines.childElementCount < 4; i--) {
+        if (!entries[i].change) continue;
+        const row = document.createElement('div');
+        const from = document.createElement('span');
+        const diff = document.createElement('b');
+        from.textContent = entries[i].start;
+        diff.textContent = signed(entries[i].change);
+        row.append(from, diff);
+        lines.append(row);
+    }
+    log.replaceChildren(lines);
+}
+function settle(side) {
+    const panel = panels[side];
+    clearTimeout(panel.timeout);
+    panel.burst = null;
+    panel.bubble.classList.remove('visible');
+    drawJournal(side);
+}
+function showChange(side, n) {
+    const panel = panels[side];
+    clearTimeout(panel.timeout);
+    panel.bubble.textContent = signed(n);
+    panel.bubble.classList.toggle('visible', !!n);
+    panel.timeout = setTimeout(() => settle(side), BURST_MS);
+}
+// One journal row per rapid sequence. Keep individual steps so Undo can
+// reverse a single tap or the complete five-point hold, even after a reload.
+function score(side, press, full = false) {
+    const panel = panels[side], player = state.players[side];
+    const delta = press.step * (full ? 4 : 1);
+    if (!state.timer.running && !state.timer.paused) startClock();
+    if (!panel.burst) {
+        panel.burst = {start: player.life, change: 0, end: player.life, steps: []};
+        player.journal.push(panel.burst);
+    }
+    const entry = panel.burst;
+    if (full) entry.steps[entry.steps.length - 1] += delta;
+    else entry.steps.push(delta);
+    player.life += delta;
+    entry.end = player.life;
+    entry.change += delta;
+    paintLife(side);
+    if (player.life <= 0) {
+        finishGame(side, press);
+    } else {
+        if (panel.undo.hidden) panel.undo.hidden = false;
+        showChange(side, entry.change);
+        schedulePlay();
+    }
+    feedback(full);
+}
+function revertStep(side) {
+    const player = state.players[side];
+    const entry = player.journal.at(-1);
+    if (!entry) return;
+    const last = entry.steps?.pop() ?? entry.change;
+    player.life -= last;
+    if (!entry.steps?.length) player.journal.pop();
+    else {
+        entry.change -= last;
+        entry.end = player.life;
+    }
+    paintLife(side);
+    settle(side);
+    return -last;
+}
 
+function release(side, pointerId) {
+    const panel = panels[side], press = panel.press;
+    if (!press || (pointerId != null && press.pointerId !== pointerId)) return;
+    clearTimeout(press.timer);
+    press.ring?.cancel();
+    panel.press = null;
+    press.key.classList.remove('down');
+    panel.dial.classList.remove('charging','complete');
+    panel.indicator.textContent = '±5';
+}
+function stopInputs() {
+    for (const side of sides) release(side);
+    clearTimeout(menuHold);
+}
+function playing() {
+    return currentPage === 'game' && !gameOver.open && !restart.open && menu.hidden && byId('boot').hidden;
+}
+function startPress(side, key, event) {
+    if (!playing()) return;
+    const panel = panels[side];
+    if (panel.press?.key === key) return;
+    release(side);
+    const step = Number(key.dataset.step);
+    const press = {
+        key, step, pointerId: event.pointerId, x: event.clientX, y: event.clientY,
+        idle: !state.timer.running && !state.timer.paused
+    };
+    panel.press = press;
+    key.classList.add('down');
+    panel.dial.classList.add('charging');
+    panel.indicator.textContent = signed(step * 5);
+    score(side, press);
+    if (panel.press !== press) return;
+    if (!reduced.matches) {
+        press.ring = panel.fill.animate([{strokeDashoffset:100},{strokeDashoffset:0}],
+            {duration:HOLD_MS, easing:'linear', fill:'forwards'});
+    }
+    press.timer = setTimeout(() => {
+        if (panel.press !== press || !playing()) return;
+        panel.dial.classList.add('complete');
+        score(side, press, true);
+    }, HOLD_MS);
+}
+for (const side of sides) {
+    const tag = tags[side];
+    const root = byId(tag);
+    const panel = panels[side] = {
+        root, name:byId(tag+'-name'), life:byId(tag+'-life'), log:byId(side+'-journal'),
+        bubble:byId(side+'-combo'), undo:byId('undo-'+side), dial:root.querySelector('.dial'),
+        fill:root.querySelector('.fill'), indicator:root.querySelector('.dial b'),
+        burst:null, press:null, timeout:0
+    };
+    for (const key of root.querySelectorAll('[data-step]')) {
+        key.onpointerdown = event => {
+            if (event.button !== 0 || !playing()) return;
+            // Pointer capture and timers are independent on opposite sides.
+            try { key.setPointerCapture(event.pointerId); } catch {}
+            startPress(side, key, event);
+        };
+        key.onpointermove = event => {
+            const press = panel.press;
+            if (press?.pointerId === event.pointerId &&
+                Math.hypot(event.clientX - press.x, event.clientY - press.y) > 36) {
+                release(side, event.pointerId);
+            }
+        };
+        key.onlostpointercapture = key.onpointercancel = key.onpointerup =
+            event => release(side, event.pointerId);
+        key.oncontextmenu = event => event.preventDefault();
+        key.onclick = event => {
+            // Keyboard and assistive clicks do not generate a pointer press.
+            if (event.detail || event.pointerType || !playing() || panel.press) return;
+            score(side, {step:Number(key.dataset.step),idle:!state.timer.running && !state.timer.paused});
+        };
+    }
+    panel.undo.onclick = () => {
+        if (!playing()) return;
+        release(side);
+        const change = revertStep(side);
+        if (change) showChange(side, change);
+        schedulePlay();
+        feedback();
+    };
+}
 
-function nextGame(){
+function render() {
+    for (const side of sides) {
+        const {name} = state.players[side], panel = panels[side];
+        panel.name.textContent = name;
+        panel.undo.setAttribute('aria-label','Undo last change for ' + name);
+        for (const key of panel.root.querySelectorAll('[data-step]')) {
+            key.setAttribute('aria-label', name + (Number(key.dataset.step) > 0 ? ' plus one' : ' minus one'));
+        }
+        byId('edit-' + side).setAttribute('aria-label','Edit ' + name + ' record');
+        paintLife(side);
+        settle(side);
+    }
+    byId('custom-life').value = state.startingLife;
+    for (const amount of [20,30,40,50]) byId('life-'+amount).setAttribute('aria-pressed', state.startingLife === amount);
+    updateTimer();
+}
+function showWinner() {
+    const loser = state.players.top.life <= 0 ? 'top' : 'bottom';
+    const winner = loser === 'top' ? 'bottom' : 'top';
+    byId('winner-text').textContent = state.players[winner].name + ' wins!';
+    byId('scoreline').textContent = state.players[winner].life + ' to ' + state.players[loser].life;
+    byId('final-time').textContent = 'Game time ' + formatTime(state.timer.elapsed);
+    byId('undo-button').disabled = !state.undo;
+    gameOver.style.setProperty('--accent', state.players[winner].color || colors[winner]);
+    gameOver.showModal();
+}
+function finishGame(loser, press) {
+    stopInputs();
+    for (const side of sides) settle(side);
+    updateTimer();
+    const winner = loser === 'top' ? 'bottom' : 'top';
+    const a = state.players[winner], b = state.players[loser];
+    // The opponent can score while a first, lethal hold is charging.
+    const undoToIdle = press.idle && !a.journal.length && !state.timer.paused;
+    state.undo = {loser, timer:undoToIdle ? newTimer() : {...state.timer}};
+    state.timer.running = false;
+    updateTimer();
+    a.wins++;
+    b.losses++;
+    const now = new Date();
+    state.games.push({
+        winner:a.name, loser:b.name, winnerSide:winner, startLife:state.activeStartLife,
+        finishedAt:now.toISOString(), winnerLife:a.life, loserLife:b.life,
+        duration:state.timer.elapsed, date:now.toLocaleDateString()
+    });
+    showWinner();
+    saveState();
+}
+function undoGame() {
+    if (!state.undo || !gameOver.open) return;
+    if (typeof state.undo === 'string') {
+        // Older releases stored a complete pre-victory snapshot.
+        const restored = normalize(JSON.parse(state.undo));
+        restored.revision = state.revision;
+        state = restored;
+    } else {
+        const {loser, timer} = state.undo;
+        const winner = loser === 'top' ? 'bottom' : 'top';
+        state.games.pop();
+        state.players[winner].wins--;
+        state.players[loser].losses--;
+        revertStep(loser);
+        state.timer = timer;
+        delete state.undo;
+    }
+    if (state.timer.running) startClock();
+    gameOver.close();
+    render();
+    saveState();
+    feedback();
+}
+function nextGame() {
+    stopInputs();
+    if (gameOver.open) gameOver.close();
+    if (restart.open) restart.close();
     state.giants = {};
     state.activeStartLife = state.startingLife;
     delete state.undo;
-    lastState = null;
-
-    clearTimeout(combo.top.timer);
-    clearTimeout(combo.bottom.timer);
-
-    combo.top.timer = null;
-    combo.bottom.timer = null;
-
-    combo.top.amount = 0;
-    combo.bottom.amount = 0;
-
-    combo.top.startLife = null;
-    combo.bottom.startLife = null;
-
-    state.players.top.life = state.startingLife;
-    state.players.bottom.life = state.startingLife;
-
-    state.players.top.journal = [];
-    state.players.bottom.journal = [];
-
-    state.timer = {
-
-        running: false,
-        elapsed: 0,
-        startTime: null
-
-    };
-
-    const topBubble = document.getElementById("top-combo");
-    const bottomBubble = document.getElementById("bottom-combo");
-
-    topBubble.getAnimations().forEach(a => a.cancel());
-    bottomBubble.getAnimations().forEach(a => a.cancel());
-
-    topBubble.textContent = "";
-    bottomBubble.textContent = "";
-
-    topBubble.style.opacity = 0;
-    bottomBubble.style.opacity = 0;
-
-    topBubble.style.transform = "translate(-50%,-50%)";
-    bottomBubble.style.transform = "translate(-50%,-50%)";
-
-    document.getElementById("top-journal").innerHTML = "";
-    document.getElementById("bottom-journal").innerHTML = "";
-
-    gameOver.classList.add("hidden");
-
-    saveState();
-
+    for (const side of sides) {
+        state.players[side].life = state.startingLife;
+        state.players[side].journal = [];
+    }
+    state.timer = newTimer();
+    navigateTo('game');
     render();
-
-}
-
-
-
-function undoGame(){
-
-    if(lastState){
-
-        state = JSON.parse(lastState);
-
-    }
-
-
-    gameOver.classList.add("hidden");
-combo.top.amount = 0;
-combo.bottom.amount = 0;
-
-combo.top.startLife = null;
-combo.bottom.startLife = null;
-
-clearTimeout(combo.top.timer);
-clearTimeout(combo.bottom.timer);
-
-document.getElementById("top-combo").textContent = "";
-document.getElementById("bottom-combo").textContent = "";
-
-document.getElementById("top-combo").style.opacity = 0;
-document.getElementById("bottom-combo").style.opacity = 0;
     saveState();
-
-    render();
-
 }
-
-
-
-function render(){
-
-    topLife.textContent = state.players.top.life;
-    bottomLife.textContent = state.players.bottom.life;
-
-    topName.textContent = state.players.top.name;
-    bottomName.textContent = state.players.bottom.name;
-
-    for (const side of ["top", "bottom"]) {
-        const name = state.players[side].name;
-        const panel = side === "top" ? topPlayer : bottomPlayer;
-        for (const button of panel.querySelectorAll("[data-step]")) {
-            const amount = Number(button.dataset.step);
-            button.setAttribute("aria-label", name + (amount > 0 ? " plus " : " minus ") + Math.abs(amount));
-        }
-        document.getElementById("edit-" + side).textContent = "Edit " + name + " record";
-    }
-    document.getElementById("custom-life").value = state.startingLife;
-    for (const amount of [20, 30, 40, 50]) document.getElementById("life-" + amount).setAttribute("aria-pressed", state.startingLife === amount);
-    renderJournal("top");
-    renderJournal("bottom");
-
-    updateTimer();
-
+function askNewGame() {
+    if (gameOver.open || restart.open) return;
+    toggleMenu(false);
+    stopInputs();
+    byId('start-detail').textContent = 'Both players will start at ' + state.startingLife +
+        ' life. The current game won’t count toward your record.';
+    restart.showModal();
 }
+byId('undo-button').onclick = undoGame;
+gameOver.oncancel = event => event.preventDefault();
+byId('next-game-button').onclick = nextGame;
+byId('quick-new').onclick = byId('new-game').onclick = askNewGame;
+byId('confirm-new').onclick = nextGame;
+byId('cancel-new').onclick = () => restart.close();
 
-
-
-function updateTimer(){
-
-    if(state.timer.running){
-
-        state.timer.elapsed =
-        Math.floor(
-            (Date.now()-state.timer.startTime)/1000
-        );
-
-    }
-
-
-    timer.textContent =
-    (state.timer.paused ? "▷ " : "") + formatTime(state.timer.elapsed);
-
+let menuHold, heldMenu = false;
+function toggleMenu(open) {
+    stopInputs();
+    menu.hidden = byId('menu-shade').hidden = !open;
+    menuKey.setAttribute('aria-expanded', String(open));
+    pages[currentPage].inert = open;
+    if (open) menu.querySelector('.active').focus({preventScroll:true});
 }
-
-
-
-function formatTime(seconds){
-
-    let minutes =
-    Math.floor(seconds/60);
-
-    let secs =
-    seconds % 60;
-
-
-    return (
-        String(minutes).padStart(2,"0")
-        + ":" +
-        String(secs).padStart(2,"0")
-    );
-
-}
-
-
-
-function gameOverVisible(){
-
-    return !gameOver.classList.contains("hidden");
-
-}
-
-
-
-function saveState(){
-
-    const save = state;
-
-    localStorage.setItem(
-        "walshtronicsLifeLogger",
-        JSON.stringify(save)
-    );
-
-}
-
-
-
-function loadState(){
-
-    const saved = localStorage.getItem("walshtronicsLifeLogger");
-
-    if(!saved){
-        DEFAULT_STATE.activeStartLife = 40;
-        return JSON.parse(JSON.stringify(DEFAULT_STATE));
-    }
-
-    try{
-
-        const loaded = JSON.parse(saved);
-
-        return {
-            ...DEFAULT_STATE,
-            ...loaded,
-            players:{
-                top:{
-                    ...DEFAULT_STATE.players.top,
-                    ...loaded.players?.top
-                },
-                bottom:{
-                    ...DEFAULT_STATE.players.bottom,
-                    ...loaded.players?.bottom
-                }
-            }
-        };
-
-    }catch(err){
-
-        console.warn("Corrupted save detected. Resetting.");
-
-        localStorage.removeItem("walshtronicsLifeLogger");
-
-        return JSON.parse(JSON.stringify(DEFAULT_STATE));
-
-    }
-
-}
-// ============= NAVIGATION & SETTINGS =============
-
-const pages = {
-    game: document.getElementById("game-screen"),
-    season: document.getElementById("season-screen"),
-    history: document.getElementById("history-screen"),
-    giant: document.getElementById("giant-screen"),
-    settings: document.getElementById("settings-screen")
+menuKey.onpointerdown = event => {
+    if (event.button || !event.isPrimary) return;
+    heldMenu = false;
+    if (!playing()) return;
+    try { menuKey.setPointerCapture(event.pointerId); } catch {}
+    menuHold = setTimeout(() => {
+        heldMenu = true;
+        askNewGame();
+    }, 650);
 };
-
-let currentPage = 'game';
-
-
-// Wait for DOM to be ready, then set up nav and settings
-function setupUI() {
-
-   const navButtons = document.querySelectorAll("nav button");
-    
-    if (navButtons.length === 0) {
-        console.error("Navigation buttons not found!");
-        return;
-
+menuKey.onpointerup = menuKey.onlostpointercapture = menuKey.onpointercancel = () => clearTimeout(menuHold);
+menuKey.oncontextmenu = event => event.preventDefault();
+menuKey.onclick = event => {
+    if (event.detail && heldMenu) { heldMenu = false; return; }
+    toggleMenu(menu.hidden);
+};
+byId('menu-shade').onclick = () => toggleMenu(false);
+function markPage() {
+    for (const button of menu.querySelectorAll('[data-page]')) {
+        const active = button.dataset.page === currentPage;
+        button.classList.toggle('active', active);
+        button.setAttribute('aria-current',active ? 'page' : 'false');
     }
-    
-    const menu = document.getElementById("device-menu");
-    const menuKey = document.getElementById("side-menu");
-    function toggleMenu(open) {
-        menu.hidden = !open;
-        menuKey.setAttribute("aria-expanded", String(open));
-    }
-    menuKey.onclick = () => toggleMenu(menu.hidden);
-    document.addEventListener("keydown", event => {
-        if (event.key === "Escape" && !menu.hidden) {
-            toggleMenu(false);
-            menuKey.focus();
-        }
-    });
-
-    // Setup navigation
-    navButtons.forEach(button => {
-        button.onclick = (e) => {
-            e.preventDefault();
-            toggleMenu(false);
-            navigateTo(button.dataset.page);
-        };
-    });
-    
-    // Initialize first page as active
-    document.querySelector('nav button[data-page="game"]').classList.add("active");
-    
-    // Setup settings buttons
-    setupSettingsButtons();
 }
-
-function setupSettingsButtons() {
-    for (const side of ["top", "bottom"]) {
-        const field = document.getElementById("name-" + side);
-        const color = document.getElementById("color-" + side);
-        const panel = side === "top" ? topPlayer : bottomPlayer;
-        color.value = state.players[side].color || (side === "top" ? "#f6bacd" : "#7189c9");
-        function applyColor() {
-            panel.style.setProperty("--accent", color.value);
-            const [r, g, b] = color.value.slice(1).match(/../g).map(channel => {
-                const value = parseInt(channel, 16) / 255;
-                return value <= .04045 ? value / 12.92 : ((value + .055) / 1.055) ** 2.4;
-            });
-            panel.style.setProperty("--key-ink", .2126*r + .7152*g + .0722*b > .24 ? "#242130" : "#fff");
-        }
-        applyColor();
-        color.onchange = () => {
-            state.players[side].color = color.value;
-            applyColor();
-            saveState();
-        };
-        field.value = state.players[side].name;
-        field.onchange = () => {
-            field.value = field.value.trim() || state.players[side].name;
-            state.players[side].name = field.value;
-            saveState();
-            render();
-        };
-        document.getElementById("edit-" + side).onclick = () => editSeason(side);
-    }
-    document.getElementById("undo-button").onclick = undoGame;
-    document.getElementById("next-game-button").onclick = nextGame;
-    document.getElementById("quick-new").onclick = () => document.getElementById("new-game").click();
-    document.getElementById("open-giant").onclick = () => navigateTo("giant");
-    document.getElementById("giant-back").onclick = () => navigateTo("game");
-    document.getElementById("replay").onclick = animateWordmark;
-
-
-    timer.onclick = () => {
-        if (state.timer.running) {
-            updateTimer();
-            state.timer.running = false;
-            state.timer.paused = true;
-        } else {
-            state.timer.startTime = Date.now() - state.timer.elapsed * 1000;
-            state.timer.running = true;
-            state.timer.paused = false;
-        }
-        updateTimer();
-        saveState();
-    };
-    document.getElementById("apply-life").onclick = () => {
-        const field = document.getElementById("custom-life");
-        if (field.value && field.reportValidity()) updateSettingsLife(field.valueAsNumber);
-    };
-    document.getElementById("life-50").onclick = () => updateSettingsLife(50);
-    document.getElementById("life-20")?.addEventListener("click", () => updateSettingsLife(20));
-    document.getElementById("life-30")?.addEventListener("click", () => updateSettingsLife(30));
-    document.getElementById("life-40")?.addEventListener("click", () => updateSettingsLife(40));
-
-    document.getElementById("new-game")?.addEventListener("click", () => {
-
-        if (confirm("Start a new game?")) {
-            nextGame();
-        }
-
-    });
-
-    document.getElementById("reset-season")?.addEventListener("click", () => {
-
-        if (!confirm("Reset season?")) return;
-
-        state.players.top.wins = 0;
-        state.players.top.losses = 0;
-        state.players.bottom.wins = 0;
-        state.players.bottom.losses = 0;
-
-        saveState();
-        updateSeason();
-
-    });
-
-    document.getElementById("clear-history")?.addEventListener("click", () => {
-
-        if (!confirm("Clear history?")) return;
-
-        state.games = [];
-        saveState();
-        updateHistory();
-
-    });
-
-    document.getElementById("reset-all")?.addEventListener("click", () => {
-
-        if (!confirm("Erase everything?")) return;
-
-        localStorage.removeItem("walshtronicsLifeLogger");
-        location.reload();
-
-    });
-
+function navigateTo(page) {
+    toggleMenu(false);
+    if (!pages[page] || page === currentPage) return;
+    pages[currentPage].hidden = true;
+    currentPage = page;
+    if (page === 'season') updateSeason();
+    if (page === 'history') updateHistory();
+    if (page === 'giant') drawGiant();
+    pages[page].hidden = false;
+    pages[page].scrollTop = 0;
+    markPage();
 }
-
-// Call setup when DOM is ready
-if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', setupUI);
-} else {
-    setupUI();
-}
-
-function navigateTo(newPage) {
-    if (!pages[newPage] || newPage === currentPage) return;
-    pages[currentPage].style.display = "none";
-    if (newPage === "season") updateSeason();
-    if (newPage === "giant") drawGiant();
-    if (newPage === "history") updateHistory();
-    pages[newPage].style.display = newPage === "game" ? "flex" : "block";
-    for (const button of document.querySelectorAll("nav [data-page]")) {
-        button.classList.toggle("active", button.dataset.page === newPage);
-        button.setAttribute("aria-current", button.dataset.page === newPage ? "page" : "false");
-    }
-    currentPage = newPage;
-}
-
-function editSeason(player){
-
-    const name = state.players[player].name;
-
-    const wins = prompt(
-        `Enter ${name}'s wins:`,
-        state.players[player].wins
-    );
-
-    if(wins === null) return;
-
-
-    const losses = prompt(
-        `Enter ${name}'s losses:`,
-        state.players[player].losses
-    );
-
-    if(losses === null) return;
-
-
-    state.players[player].wins =
-        Math.max(0, Number(wins) || 0);
-
-
-    state.players[player].losses =
-        Math.max(0, Number(losses) || 0);
-
-
-    saveState();
-
-    updateSeason();
-
-}
-function updateSeason(){
-    drawStats();
-
-    console.log("Season update started");
-
-
-
-    const adamName = document.getElementById("season-adam-name");
-
-    if(!adamName){
-        console.error("Season HTML missing");
-        return;
-    }
-
-    adamName.textContent = state.players.bottom.name;
-
-    document.getElementById("season-sydney-name").textContent =
-        state.players.top.name;
-
-    document.getElementById("adam-wins").textContent =
-        state.players.bottom.wins;
-
-    document.getElementById("adam-losses").textContent =
-        state.players.bottom.losses;
-
-    document.getElementById("sydney-wins").textContent =
-        state.players.top.wins;
-
-    document.getElementById("sydney-losses").textContent =
-        state.players.top.losses;
-
-
-    console.log("Season update complete");
-
-}
-
-function updateHistory(){
-
-    let list = document.getElementById("history-list");
-
-    if(state.games.length === 0){
-        list.innerHTML = "<p>No games played yet.</p>";
-        return;
-    }
-
-    list.innerHTML = "";
-
-    [...state.games].reverse().forEach(game => {
-        let card = document.createElement("div");
-        card.className = "history-card";
-        for (const [tag, value] of [["h2", game.winner + " won"], ["p", "Defeated " + game.loser], ["p", formatTime(game.duration)], ["p", game.date]]) {
-            const element = document.createElement(tag);
-            element.textContent = value;
-            card.appendChild(element);
-        }
-        if (Number.isFinite(game.winnerLife) && Number.isFinite(game.loserLife)) {
-            const score = document.createElement("strong");
-            score.className = "final-score";
-            score.textContent = game.winnerLife + " – " + game.loserLife;
-            score.setAttribute("aria-label", "Final life totals " + score.textContent);
-            card.appendChild(score);
-        }
-        list.appendChild(card);
-    });
-}
-
-// ============= SETTINGS =============
-
-function updateSettingsLife(amount){
-
-    state.startingLife = Number(amount);
-
-    saveState();
-    render();
-}
-let wakeLock = null;
-
-async function requestWakeLock() {
-  if (state.keepAwake === false) return;
-  try {
-    if ('wakeLock' in navigator && wakeLock === null) {
-      wakeLock = await navigator.wakeLock.request('screen');
-
-      wakeLock.addEventListener('release', () => {
-        wakeLock = null;
-        console.log('Wake Lock released');
-      });
-
-      console.log('Wake Lock active');
-    }
-  } catch (err) {
-    console.error('Wake Lock failed:', err);
-  }
-}
-
-// Request when page loads
-window.addEventListener('load', requestWakeLock);
-
-// Re-request when returning to the app
-document.addEventListener('visibilitychange', () => {
-  if (document.visibilityState === 'visible') {
-    requestWakeLock();
-  }
+for (const button of menu.querySelectorAll('[data-page]')) button.onclick = () => navigateTo(button.dataset.page);
+for (const back of document.querySelectorAll('.return-game')) back.onclick = () => navigateTo('game');
+byId('open-giant').onclick = () => navigateTo('giant');
+document.addEventListener('keydown', event => {
+    if (event.key !== 'Escape' || gameOver.open || restart.open) return;
+    if (!menu.hidden) { toggleMenu(false); menuKey.focus(); }
+    else if (currentPage !== 'game') navigateTo('game');
 });
-// Register PWA Service Worker
 
-if ("serviceWorker" in navigator) {
-    navigator.serviceWorker.register("./service-worker.js")
-    .then(() => {
-        console.log("Life Ledger is ready offline");
-    });
+// Season records can be adjusted independently of the saved match list.
+function editSeason(side) {
+    const player = state.players[side];
+    const wins = prompt(player.name + ' wins', player.wins);
+    if (wins === null) return;
+    const losses = prompt(player.name + ' losses', player.losses);
+    if (losses === null) return;
+    const validCount = value => Number.isSafeInteger(Number(value)) && Number(value) >= 0;
+    if (!validCount(wins) || !validCount(losses)) return alert('Enter whole numbers of wins and losses.');
+    player.wins = Number(wins);
+    player.losses = Number(losses);
+    saveState();
+    updateSeason();
 }
+function el(tag, text, className) {
+    const node = document.createElement(tag);
+    if (text != null) node.textContent = text;
+    if (className) node.className = className;
+    return node;
+}
+function updateSeason() {
+    const panel = byId('match-stats');
+    panel.replaceChildren();
+    function section(title, lines) {
+        const card = el('section', null, 'stat-card');
+        card.append(el('h2', title));
+        for (const [name,value] of lines) {
+            const row = el('p',null,'stat-row');
+            row.append(el('span',name),el('strong',value));
+            card.append(row);
+        }
+        panel.append(card);
+    }
+    const summary = () => ({duration:0, wins:0, streak:0, best:0});
+    const records = {top:summary(), bottom:summary()};
+    const games = state.games;
+    let time = 0, min = Infinity, max = 0, life = 0, starts = 0;
+    for (const game of games) {
+        time += game.duration;
+        min = Math.min(min,game.duration);
+        max = Math.max(max,game.duration);
+        if (Number.isFinite(game.startLife)) { life += game.startLife; starts++; }
+        let winner = game.winnerSide;
+        if (!winner && state.players.top.name !== state.players.bottom.name) {
+            winner = sides.find(side => state.players[side].name === game.winner);
+        }
+        for (const side of sides) {
+            const rec = records[side];
+            if (winner === side) {
+                rec.duration += game.duration;
+                rec.wins++;
+                rec.best = Math.max(rec.best, ++rec.streak);
+            } else rec.streak = 0;
+        }
+    }
+    section('Match history', [
+        ['Recorded games', games.length],
+        ['Average length', games.length ? formatTime(Math.round(time / games.length)) : '—'],
+        ['Fastest / longest', games.length ? formatTime(min)+' / '+formatTime(max) : '—'],
+        ['Average starting life', starts ? Number((life / starts).toFixed(1)) : '—'],
+        ['Last played', games.at(-1)?.date ?? '—']
+    ]);
+    for (const side of sides) {
+        const {name,wins,losses} = state.players[side], rec = records[side];
+        section(name, [
+            ['Season wins / losses',wins + ' / ' + losses],
+            ['Season win rate',wins+losses ? Math.round(100*wins/(wins+losses))+'%' : '—'],
+            ['Average win time',rec.wins ? formatTime(Math.round(rec.duration/rec.wins)) : '—'],
+            ['Current / best win streak',rec.streak + ' / ' + rec.best]
+        ]);
+        const tag = tags[side];
+        byId('season-'+tag+'-name').textContent = name;
+        byId(tag+'-wins').textContent = wins;
+        byId(tag+'-losses').textContent = losses;
+    }
+}
+let historyCursor = 0;
+function updateHistory() {
+    const list = byId('history-list');
+    list.replaceChildren();
+    historyCursor = state.games.length;
+    if (!historyCursor) list.append(el('p', 'Your finished games will appear here.','empty'));
+    moreHistory();
+}
+function moreHistory() {
+    const batch = document.createDocumentFragment();
+    const stop = Math.max(0, historyCursor - 25);
+    while (historyCursor > stop) {
+        const game = state.games[--historyCursor];
+        const card = el('article',null,'history-card');
+        const title = el('div');
+        title.append(el('h2',game.winner+' won'), el('p','Defeated '+game.loser));
+        let date = game.date;
+        if (game.finishedAt && Number.isFinite(Date.parse(game.finishedAt))) {
+            date += ' · ' + new Date(game.finishedAt).toLocaleTimeString([], {hour:'numeric', minute:'2-digit'});
+        }
+        title.append(el('small', date));
+        const result = el('div');
+        if (Number.isFinite(game.winnerLife) && Number.isFinite(game.loserLife)) {
+            result.append(el('strong',game.winnerLife + (game.loserLife < 0 ? ' to ' : ' – ') + game.loserLife,'final-score'));
+        }
+        result.append(el('small',formatTime(game.duration)));
+        card.append(title,result);
+        batch.append(card);
+    }
+    byId('history-list').append(batch);
+    byId('show-more').hidden = historyCursor === 0;
+}
+byId('show-more').onclick = moreHistory;
 
-const byId = id => document.getElementById(id);
-const counterKinds = ['Flying','First strike','Deathtouch','Hexproof','Lifelink','Menace','Reach','Trample','Vigilance','+1/+1'];
-let giantSide = 'bottom';
 function giantTracker() {
     state.giants ??= {};
     return state.giants[giantSide] ??= { held: [], previous: null, last: '' };
@@ -980,86 +652,170 @@ byId('giant-undo').onclick = () => {
 byId('giant-reset').onclick = () => {
     if (confirm('Clear counters on this Giant?')) changeGiant([],'Counters cleared');
 };
-function drawStats() {
-    const panel = byId('match-stats');
-    panel.replaceChildren();
-    function row(label,value) {
-        const line = document.createElement('p');
-        line.textContent = label+' · '+value;
-        panel.append(line);
-    }
-    const games = state.games;
-    const times = games.map(g=>g.duration).filter(Number.isFinite);
-    const mean = values => values.reduce((sum,n)=>sum+n,0)/values.length;
-    const duration = values => values.length ? formatTime(Math.round(mean(values))) : '—';
-    row('Recorded games',games.length);
-    row('Average length',duration(times));
-    row('Fastest / longest',times.length ? formatTime(Math.min(...times))+' / '+formatTime(Math.max(...times)) : '—');
-    row('Last played',games.at(-1)?.date ?? '—');
-    const starts = games.map(g=>g.startLife).filter(Number.isFinite);
-    row('Average starting life',starts.length ? Number(mean(starts).toFixed(1)) : '—');
-    const winners = games.map(g=>g.winnerSide ?? (['top','bottom'].filter(s=>state.players[s].name===g.winner).length===1 ? ['top','bottom'].find(s=>state.players[s].name===g.winner) : null));
-    for (const side of ['top','bottom']) {
-        const {name,wins,losses} = state.players[side];
-        const heading = document.createElement('h2');heading.textContent=name;panel.append(heading);
-        row('Season wins / losses',wins+' / '+losses);
-        row('Season win rate',wins+losses ? Math.round(100*wins/(wins+losses))+'%' : '—');
-        row('Average win time',duration(games.filter((g,i)=>winners[i]===side).map(g=>g.duration).filter(Number.isFinite)));
-        let streak=0,best=0;
-        for (const winner of winners) {streak=winner===side ? streak+1 : 0;best=Math.max(best,streak);}
-        row('Current / best win streak',streak+' / '+best);
-    }
+
+let wakeLock = null;
+async function syncWakeLock() {
+    if (!navigator.wakeLock) return;
+    try {
+        if (state.keepAwake === false || document.hidden) {
+            if (wakeLock) await wakeLock.release();
+        } else if (!wakeLock) {
+            const lock = await navigator.wakeLock.request('screen');
+            if (wakeLock || state.keepAwake === false || document.hidden) return lock.release();
+            wakeLock = lock;
+            lock.addEventListener('release', () => { if (wakeLock === lock) wakeLock = null; });
+        }
+    } catch { /* Low power mode or a hidden document can deny wake lock. */ }
 }
-function applyOptions() {
-    for (const [id,key,fallback] of [['screen-look','screenLook','butter'],['digit-face','digitFace','console']]) {
-        const select = byId(id);
-        select.value = state[key] || fallback;
+
+for (const side of sides) {
+    const name = byId('name-'+side), color = byId('color-'+side);
+    const root = panels[side].root;
+    function applyColor() {
+        root.style.setProperty('--accent',color.value);
+        const [r,g,b] = color.value.slice(1).match(/../g).map(hex => {
+            const v = parseInt(hex,16) / 255;
+            return v <= .04045 ? v / 12.92 : ((v+.055)/1.055)**2.4;
+        });
+        root.style.setProperty('--key-ink', .2126*r + .7152*g + .0722*b > .21 ? '#151621' : '#ffffff');
+    }
+    color.value = state.players[side].color || colors[side];
+    applyColor();
+    color.onchange = () => {
+        state.players[side].color = color.value;
+        applyColor();
+        saveState();
+    };
+    name.value = state.players[side].name;
+    name.onchange = () => {
+        name.value = name.value.trim() || state.players[side].name;
+        state.players[side].name = name.value;
+        render();
+        saveState();
+    };
+    byId('edit-'+side).onclick = () => editSeason(side);
+}
+function startingLife(value) {
+    state.startingLife = value;
+    render();
+    saveState();
+}
+for (const value of [20,30,40,50]) byId('life-'+value).onclick = () => startingLife(value);
+byId('apply-life').onclick = () => {
+    const field = byId('custom-life');
+    if (field.reportValidity()) startingLife(field.valueAsNumber);
+};
+for (const [id,key,fallback] of [['screen-look','screenLook','butter'],['digit-face','digitFace','console']]) {
+    const select = byId(id);
+    select.value = state[key] || fallback;
+    document.body.dataset[key] = select.value;
+    select.onchange = () => {
+        state[key] = select.value;
         document.body.dataset[key] = select.value;
-        select.onchange = () => {
-            state[key] = select.value;
-            document.body.dataset[key] = select.value;
-            saveState();
-        };
-    }
-    byId('show-journal').checked = state.showJournal !== false;
-    byId('keep-awake').checked = state.keepAwake !== false;
-    document.body.classList.toggle('hide-journal',state.showJournal===false);
+        saveState();
+    };
 }
-byId('show-journal').onchange = event => { state.showJournal=event.target.checked;applyOptions();saveState(); };
-byId('keep-awake').onchange = async event => {
-    state.keepAwake=event.target.checked;saveState();
-    if (state.keepAwake) await requestWakeLock(); else if (wakeLock) await wakeLock.release();
+byId('buzz-option').hidden = !navigator.vibrate;
+for (const [id,field,initial] of [
+    ['show-journal','showJournal',true], ['keep-awake','keepAwake',true],
+    ['key-sounds','keySounds',false], ['vibration','vibration',true]
+]) {
+    const toggle = byId(id);
+    toggle.checked = state[field] ?? initial;
+    toggle.onchange = () => {
+        state[field] = toggle.checked;
+        if (field === 'showJournal') document.body.classList.toggle('hide-journal',!state.showJournal);
+        if (field === 'keepAwake') syncWakeLock();
+        if ((field === 'keySounds' || field === 'vibration') && toggle.checked) feedback();
+        saveState();
+    };
+}
+document.body.classList.toggle('hide-journal',state.showJournal === false);
+byId('reset-season').onclick = () => {
+    if (!confirm('Reset both season records? Your match history will be kept.')) return;
+    for (const side of sides) state.players[side].wins = state.players[side].losses = 0;
+    saveState();
+};
+byId('clear-history').onclick = () => {
+    if (!confirm('Clear match history? Season wins and losses will be kept.')) return;
+    state.games = [];
+    byId('history-list').replaceChildren();
+    saveState();
+};
+byId('reset-all').onclick = () => {
+    if (!confirm('Erase all games, settings and records from this device?')) return;
+    cancelWrite();
+    dirty = false;
+    try {
+        localStorage.removeItem(LIVE);
+        localStorage.removeItem(MAIN);
+        location.reload();
+    } catch { storageWarning(); }
 };
 byId('export-save').onclick = () => {
-    const url = URL.createObjectURL(new Blob([JSON.stringify({format:'Walshtronics Life Logger',version:1,state},null,2)],{type:'application/json'}));
-    const a=document.createElement('a');a.href=url;a.download='walshtronics-life-logger.json';a.click();
+    updateTimer();
+    const backup = JSON.stringify({format:'Walshtronics Life Logger',version:1,state},null,2);
+    const url = URL.createObjectURL(new Blob([backup],{type:'application/json'}));
+    const link = el('a');
+    link.href = url;
+    link.download = 'walshtronics-life-logger.json';
+    link.click();
     setTimeout(()=>URL.revokeObjectURL(url),10000);
 };
-byId('import-save').onchange = async event => {
-    try {
-        const file=event.target.files[0];if (!file) return;
-        const backup=JSON.parse(await file.text());
-        const data=backup.state;
-        if (backup.format!=='Walshtronics Life Logger'||backup.version!==1||!Array.isArray(data?.games)||!data.timer||!Number.isFinite(data.startingLife)||
-            !['top','bottom'].every(side=>typeof data.players?.[side]?.name==='string' && Number.isFinite(data.players[side].life) && Array.isArray(data.players[side].journal))||
-            !data.games.every(g=>g && typeof g.winner==='string' && typeof g.loser==='string' && Number.isFinite(g.duration))||
-            !Object.values(data.giants??{}).every(g=>Array.isArray(g?.held)&&g.held.every(k=>counterKinds.includes(k)))) throw Error();
-        if (confirm('Replace this device’s game, options and records with the backup?')) {
-            localStorage.setItem('walshtronicsLifeLogger',JSON.stringify(data));location.reload();
-        }
-    } catch { alert('Choose a valid Walshtronics Life Logger backup.'); }
-    event.target.value='';
-};
-applyOptions();
-
-render();
-setInterval(updateTimer, 1000);
-if (state.players.top.life <= 0 || state.players.bottom.life <= 0) {
-    const winner = state.players.top.life <= 0 ? "bottom" : "top";
-    winnerText.textContent = state.players[winner].name + " wins!";
-    finalTime.textContent = "Time: " + formatTime(state.timer.elapsed);
-    document.getElementById("undo-button").disabled = !lastState;
-    gameOver.classList.remove("hidden");
+function validBackup(backup) {
+    const data = backup?.state;
+    const validTracker = t => Array.isArray(t?.held) && t.held.every(k => counterKinds.includes(k));
+    return backup?.format === 'Walshtronics Life Logger' && backup.version === 1 &&
+        Array.isArray(data?.games) && data.timer && Number.isFinite(data.timer.elapsed) &&
+        Number.isInteger(data.startingLife) && data.startingLife > 0 && data.startingLife <= 9999 &&
+        sides.every(side => {
+            const p = data.players?.[side];
+            return typeof p?.name === 'string' && Number.isFinite(p.life) &&
+                Array.isArray(p.journal) && p.journal.every(e => e && Number.isFinite(e.change) &&
+                    Number.isFinite(e.start) && (!e.steps || (Array.isArray(e.steps) && e.steps.every(Number.isFinite))));
+        }) &&
+        data.games.every(g => g && typeof g.winner === 'string' && typeof g.loser === 'string' && Number.isFinite(g.duration)) &&
+        Object.values(data.giants ?? {}).every(g => validTracker(g) && (!g.previous || validTracker(g.previous)));
 }
-animateWordmark();
+byId('import-save').onchange = async event => {
+    const file = event.target.files[0];
+    if (!file) return;
+    try {
+        const backup = JSON.parse(await file.text());
+        if (!validBackup(backup)) throw Error();
+        if (!confirm('Replace this device’s game, options and records with the backup?')) return;
+        cancelWrite();
+        dirty = false;
+        try {
+            localStorage.setItem(MAIN, JSON.stringify({...backup.state, revision:(state.revision || 0) + 1}));
+            localStorage.removeItem(LIVE);
+            location.reload();
+        } catch { storageWarning('Couldn’t restore the backup. Check available storage.'); }
+    } catch { alert('Choose a valid Walshtronics Life Logger backup.'); }
+    finally { event.target.value = ''; }
+};
+
+function suspend() {
+    stopInputs();
+    writePlay();
+}
+window.addEventListener('blur', suspend);
+window.addEventListener('pagehide', suspend);
+document.addEventListener('visibilitychange', () => {
+    if (document.hidden) suspend();
+    else updateTimer();
+    syncWakeLock();
 });
+window.addEventListener('pageshow', () => { updateTimer(); syncWakeLock(); });
+
+if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('./service-worker.js', {updateViaCache:'none'}).catch(() => {
+        console.warn('Offline installation unavailable.');
+    });
+}
+byId('replay').onclick = animateWordmark;
+markPage();
+render();
+if (state.players.top.life <= 0 || state.players.bottom.life <= 0) showWinner();
+else animateWordmark();
+})();

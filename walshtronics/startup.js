@@ -7,6 +7,20 @@ async function animateWordmark() {
     app.inert = true;
     boot.classList.remove('ready');
     const running = [];
+    let skipped = false;
+    function skip() {
+        skipped = true;
+        for (const motion of running) motion.finish();
+        boot.hidden = true;
+        app.inert = false;
+    }
+    boot.onclick = skip;
+    boot.onkeydown = event => {
+        if (['Enter',' ','Escape'].includes(event.key)) {
+            event.preventDefault();
+            skip();
+        }
+    };
     function animate(element, frames, duration, delay = 0, easing = 'linear') {
         const motion = element.animate(frames, { duration, delay, easing, fill: 'both' });
         running.push(motion);
@@ -30,6 +44,7 @@ async function animateWordmark() {
             asset.src = img.getAttribute('href');
             return asset.decode().catch(() => {});
         }));
+        if (skipped) return;
         boot.classList.add('ready');
         if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
             await animate(boot, [{opacity:1},{opacity:1}], 700);
@@ -71,6 +86,7 @@ async function animateWordmark() {
     } finally {
         boot.hidden = true;
         app.inert = false;
+        boot.onclick = boot.onkeydown = null;
         running.forEach(motion => motion.cancel());
     }
 }

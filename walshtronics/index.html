@@ -1,12 +1,13 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
+<meta charset="UTF-8">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Life Logger">
 
 <link rel="apple-touch-icon" href="icon-192-maskable.png">
-<meta charset="UTF-8">
+
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 
 <title>Life Logger</title>
@@ -14,13 +15,14 @@
 <meta name="theme-color" content="#19191e">
 
 <link rel="manifest" href="manifest.json">
+<link rel="preload" href="fonts/display.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="style.css">
 
 </head>
 
 <body>
 
-<div id="boot" role="img" aria-label="Walshtronics">
+<div id="boot" hidden role="button" tabindex="0" aria-label="Skip Walshtronics startup">
 <svg class="startup-stage" viewBox="-12 -125 420 230" aria-hidden="true">
   <defs>
     <clipPath id="reveal"><rect data-part="curtain" width="395" height="67"/></clipPath>
@@ -35,216 +37,173 @@
   <g data-part="flight"><g data-part="outbound"><g data-part="return"><g data-part="settle"><g data-part="body"><image href="mark-w.png" width="395" height="67"/></g></g></g></g></g>
   <g mask="url(#ink)"><path data-part="gleam" d="M0 0h55L32 67h-55z" fill="url(#gloss)"/></g>
 </svg></div>
-<div id="app">
-<header class="case-label"><b>Walshtronics</b><span>Life Logger</span></header>
-
-
-<div id="game-screen">
-
-<section id="sydney" class="player top">
-
-    <div class="keys"><button class="tap-zone minus" data-step="-1" aria-label="Sydney minus one">−</button><button class="tap-zone plus" data-step="1" aria-label="Sydney plus one">+</button></div>
-
-    <div class="life-container">
-
-        <div id="sydney-name" class="player-name">Sydney</div>
-
-        <div id="sydney-life" class="life">20</div>
-
+<main id="app">
+  <header class="case-label">
+    <div role="img" aria-label="Walshtronics" class="wordmark"></div>
+    <div class="product"><i aria-hidden="true"></i>Life Logger</div>
+  </header>
+  <span class="sr" id="key-help">Tap for one life. Hold for five life.</span>
+  <div id="game-screen">
+    <section id="sydney" class="player top" aria-labelledby="sydney-name">
+      <div class="life-container">
+        <div class="player-name" id="sydney-name">Sydney</div>
+        <div class="life" id="sydney-life" aria-live="polite" aria-atomic="true">40</div>
+        <div class="life-journal" id="top-journal" aria-label="Recent life changes"></div>
+        <div class="combo-bubble" id="top-combo" aria-hidden="true"></div>
+        <button class="rewind" id="undo-top" hidden><svg class="icon undo-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M9 5l-6 6 6 6M3 11h11a6 6 0 016 6v2"/></svg>Undo</button>
+      </div>
+      <div class="keys">
+        <button class="tap-zone minus" data-step="-1" aria-label="Sydney minus one" aria-describedby="key-help"><svg class="icon minus-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M5 12h14"/></svg></button>
+        <div class="hold" aria-hidden="true">
+          <span>Hold</span>
+          <div class="dial">
+            <svg viewBox="0 0 40 40"><circle cx="20" cy="20" r="17" pathLength="100"/><circle class="fill" cx="20" cy="20" r="17" pathLength="100"/></svg>
+            <b>±5</b>
+          </div>
+        </div>
+        <button class="tap-zone plus" data-step="1" aria-label="Sydney plus one" aria-describedby="key-help"><svg class="icon plus-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M5 12h14m-7-7v14"/></svg></button>
+      </div>
+    </section>
+    <section id="center" aria-label="Game controls">
+      <button id="open-giant"><svg class="icon giant-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 8l5-5h8l5 5-9 13zM3 8h18M8 3l-1 5 5 13 5-13-1-5M7 8l5-5 5 5"/></svg>Giant</button>
+      <button id="timer" aria-label="Start timer"><svg class="icon play-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M7 4l12 8-12 8z"/></svg><svg class="icon pause-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M8 5v14m8-14v14"/></svg><span>00:00</span></button>
+      <button id="quick-new"><svg class="icon again-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 5v6h6M3.2 10a9 9 0 111 6"/></svg>New game</button>
+    </section>
+    <section id="adam" class="player bottom" aria-labelledby="adam-name">
+      <div class="life-container">
+        <div class="player-name" id="adam-name">Adam</div>
+        <div class="life" id="adam-life" aria-live="polite" aria-atomic="true">40</div>
+        <div class="life-journal" id="bottom-journal" aria-label="Recent life changes"></div>
+        <div class="combo-bubble" id="bottom-combo" aria-hidden="true"></div>
+        <button class="rewind" id="undo-bottom" hidden><svg class="icon undo-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M9 5l-6 6 6 6M3 11h11a6 6 0 016 6v2"/></svg>Undo</button>
+      </div>
+      <div class="keys">
+        <button class="tap-zone minus" data-step="-1" aria-label="Adam minus one" aria-describedby="key-help"><svg class="icon minus-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M5 12h14"/></svg></button>
+        <div class="hold" aria-hidden="true">
+          <span>Hold</span>
+          <div class="dial">
+            <svg viewBox="0 0 40 40"><circle cx="20" cy="20" r="17" pathLength="100"/><circle class="fill" cx="20" cy="20" r="17" pathLength="100"/></svg>
+            <b>±5</b>
+          </div>
+        </div>
+        <button class="tap-zone plus" data-step="1" aria-label="Adam plus one" aria-describedby="key-help"><svg class="icon plus-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M5 12h14m-7-7v14"/></svg></button>
+      </div>
+    </section>
+  </div>
+  <section id="season-screen" class="hidden-page" hidden>
+    <div class="page-top"><button class="return-game" id="season-back"><svg class="icon back-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M10 5l-7 7 7 7M3 12h18"/></svg>Game</button></div>
+    <h1>Stats</h1>
+    <div id="match-stats"></div>
+    <div class="stat-card">
+      <h2>Edit season records</h2>
+      <div class="record">
+        <strong id="season-sydney-name"></strong>
+        <span><b id="sydney-wins">0</b> W · <b id="sydney-losses">0</b> L</span>
+        <button id="edit-top">Edit</button>
+      </div>
+      <div class="record">
+        <strong id="season-adam-name"></strong>
+        <span><b id="adam-wins">0</b> W · <b id="adam-losses">0</b> L</span>
+        <button id="edit-bottom">Edit</button>
+      </div>
     </div>
-
-
-
-</section>
-
-
-<section id="center">
-
-<button id="open-giant">Giant</button><button id="timer" aria-label="Pause or resume timer">00:00</button>
-
-<button id="quick-new">New game</button></section>
-
-<section id="adam" class="player bottom">
-
-    <div class="keys"><button class="tap-zone minus" data-step="-1" aria-label="Adam minus one">−</button><button class="tap-zone plus" data-step="1" aria-label="Adam plus one">+</button></div>
-
-    <div class="life-container">
-
-        <div id="adam-name" class="player-name">Adam</div>
-
-        <div id="adam-life" class="life">20</div>
-
+  </section>
+  <section id="history-screen" class="hidden-page" hidden>
+    <div class="page-top"><button class="return-game" id="history-back"><svg class="icon back-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M10 5l-7 7 7 7M3 12h18"/></svg>Game</button></div>
+    <h1>Match history</h1>
+    <div id="history-list"></div>
+    <button id="show-more" hidden>Show older matches</button>
+  </section>
+  <section id="giant-screen" class="hidden-page" hidden>
+    <div class="page-top"><button class="return-game" id="giant-back"><svg class="icon back-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M10 5l-7 7 7 7M3 12h18"/></svg>Game</button></div>
+    <h1>Crystalline Giant</h1>
+    <div class="stat-card">
+      <div class="split"><button id="giant-top"></button><button id="giant-bottom"></button></div>
+      <h2 id="giant-count"></h2>
+      <p>At the beginning of combat on your turn, roll a counter the Giant doesn’t have.</p>
+      <button class="primary" id="giant-roll"><svg class="icon giant-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 8l5-5h8l5 5-9 13zM3 8h18M8 3l-1 5 5 13 5-13-1-5M7 8l5-5 5 5"/></svg>Roll counter</button>
+      <p id="giant-last" aria-live="polite"></p>
+      <div class="split"><button id="giant-undo"><svg class="icon undo-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M9 5l-6 6 6 6M3 11h11a6 6 0 016 6v2"/></svg>Undo</button><button id="giant-reset">Reset Giant</button></div>
     </div>
-
-
-
-</section>
-</div>
-
-
-
-<div id="season-screen" class="hidden-page">
-
-<h1>Stats</h1><div class="stat-card" id="match-stats"></div><h2>Edit season records</h2>
-
-<div class="stat-card">
-
-<h2 id="season-adam-name"></h2>
-
-<p>Wins: <span id="adam-wins">0</span></p>
-<p>Losses: <span id="adam-losses">0</span></p>
-
-<button id="edit-bottom">
-Edit Adam Record
-</button>
-
-</div>
-
-<div class="stat-card">
-
-<h2 id="season-sydney-name"></h2>
-
-<p>Wins: <span id="sydney-wins">0</span></p>
-<p>Losses: <span id="sydney-losses">0</span></p>
-
-<button id="edit-top">
-Edit Sydney Record
-</button>
-
-</div>
-
-</div>
-
-
-
-<div id="history-screen" class="hidden-page">
-
-<h1>Match history</h1>
-
-<div id="history-list">
-<p>No games played yet.</p>
-</div>
-
-</div>
-
-
-
-<section id="giant-screen" class="hidden-page"><h1>Crystalline Giant</h1><div class="stat-card"><button id="giant-top"></button><button id="giant-bottom"></button><h2 id="giant-count"></h2><p>At the beginning of combat on your turn, roll one missing counter.</p><button id="giant-roll">Roll counter</button><p id="giant-last" aria-live="polite"></p><button id="giant-undo">Undo</button><button id="giant-reset">Reset Giant</button></div><div class="stat-card"><h2>Adjust counters</h2><p>Tap a counter to add or remove it.</p><div id="giant-kinds"></div></div><button id="giant-back">Back to game</button></section>
-
-<div id="settings-screen" class="hidden-page">
-
-<h1>Options</h1><div class="stat-card"><h2>Display</h2><label>Screen <select id="screen-look"><option value="butter">Butter LCD</option><option value="pastel">Player colors</option><option value="dark">Night display</option></select></label><label>Life digits <select id="digit-face"><option value="console">Console</option><option value="mono">Monospace</option><option value="serif">Classic serif</option></select></label></div><div class="stat-card"><h2>Gameplay</h2><label>Show life log <input type="checkbox" id="show-journal"></label><label>Keep screen awake <input type="checkbox" id="keep-awake"></label></div>
-
-<div class="stat-card">
-
-<h2>Players</h2><p>Tap a life key for 1. Hold it for 5.</p><label>Top <input id="name-top" maxlength="24"></label><label>Bottom <input id="name-bottom" maxlength="24"></label>
-<label>Top color <input type="color" id="color-top"></label>
-<label>Bottom color <input type="color" id="color-bottom"></label>
-</div><div class="stat-card"><h2>Starting life</h2><p>Applies to the next game.</p>
-
-<button id="life-20">
-20 Life
-</button>
-
-<button id="life-30">
-30 Life
-</button>
-
-<button id="life-40">
-40 Life
-</button>
-<button id="life-50">50 Life</button>
-<label>Custom life <input id="custom-life" type="number" min="1" max="9999" inputmode="numeric"></label><button id="apply-life">Set starting life</button>
-
-</div>
-
-
-<div class="stat-card">
-
-<h2>Backup &amp; data</h2><button id="export-save">Export JSON backup</button><label>Restore backup <input type="file" accept=".json,application/json" id="import-save"></label><button id="replay">Replay startup</button>
-
-<button id="new-game">
-New Game
-</button>
-<button id="reset-season">
-Reset Season
-</button>
-
-<button id="clear-history">
-Clear History
-</button>
-
-<button id="reset-all">
-Reset Everything
-</button>
-
-</div>
-
-</div>
-
-
-
-<button id="side-menu" aria-expanded="false" aria-controls="device-menu">Menu</button>
-<nav id="device-menu" aria-label="Device menu" hidden>
-
-
-<button data-page="game" class="active">
-<svg aria-hidden="true" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="4"/><path d="M7 12h5m-2.5-2.5v5m6-3h.01"/></svg>
-<span>Game</span>
-</button>
-
-<button data-page="season">
-<svg aria-hidden="true" viewBox="0 0 24 24"><path d="M7 3h10v5a5 5 0 01-10 0zM7 5H3v2a4 4 0 004 4m10-6h4v2a4 4 0 01-4 4m-5 2v6m-4 2h8"/></svg>
-<span>Stats</span>
-</button>
-
-<button data-page="history">
-<svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 10a9 9 0 119 11M3 4v6h6m3-3v5l4 2"/></svg>
-<span>History</span>
-</button>
-
-<button data-page="settings">
-<svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 6h5m4 0h9M3 12h11m4 0h3M3 18h3m4 0h11"/><circle cx="10" cy="6" r="2"/><circle cx="16" cy="12" r="2"/><circle cx="8" cy="18" r="2"/></svg>
-<span>Options</span>
-</button>
-
-<button data-page="giant">Giant</button></nav>
-
-
-
-<div id="game-over" role="dialog" aria-modal="true" aria-labelledby="winner-text" class="hidden">
-
-<div class="modal">
-
-<h1 id="winner-text">
-Winner!
-</h1>
-
-<p id="final-time">
-Time
-</p>
-
-<button id="undo-button">
-Undo
-</button>
-
-<button id="next-game-button">
-Next Game
-</button>
-
-
-</div>
-
-</div>
-
-
-
-</div>
-
+    <div class="stat-card">
+      <h2>Adjust counters</h2><p>Tap a counter to add or remove it.</p>
+      <div id="giant-kinds" class="split"></div>
+    </div>
+  </section>
+  <section id="settings-screen" class="hidden-page" hidden>
+    <div class="page-top"><button class="return-game" id="settings-back"><svg class="icon back-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M10 5l-7 7 7 7M3 12h18"/></svg>Game</button></div>
+    <h1>Options</h1>
+    <div class="stat-card">
+      <h2>Play</h2>
+      <label>Show life log <input type="checkbox" id="show-journal"></label>
+      <label>Keep screen awake <input type="checkbox" id="keep-awake"></label>
+      <label>Key sounds <input type="checkbox" id="key-sounds"></label>
+      <label id="buzz-option" hidden>Vibration <input type="checkbox" id="vibration"></label>
+      <p>Tap for 1 or hold for 5. Undo reverses the last press, including a full hold.</p>
+    </div>
+    <div class="stat-card">
+      <h2>Players</h2>
+      <label>Top <input id="name-top" maxlength="24" autocomplete="off"></label>
+      <label>Top color <input type="color" id="color-top"></label>
+      <label>Bottom <input id="name-bottom" maxlength="24" autocomplete="off"></label>
+      <label>Bottom color <input type="color" id="color-bottom"></label>
+    </div>
+    <div class="stat-card">
+      <h2>Starting life</h2>
+      <p>Applies to the next game.</p>
+      <div class="presets"><button id="life-20">20</button><button id="life-30">30</button><button id="life-40">40</button><button id="life-50">50</button></div>
+      <label>Custom life <input id="custom-life" type="number" min="1" max="9999" required inputmode="numeric"></label>
+      <button id="apply-life">Set starting life</button>
+    </div>
+    <div class="stat-card">
+      <h2>Display</h2>
+      <label>Screen <select id="screen-look"><option value="butter">Butter LCD</option><option value="pastel">Player colors</option><option value="dark">Night display</option></select></label>
+      <label>Life digits <select id="digit-face"><option value="console">Console</option><option value="mono">Monospace</option><option value="serif">Classic serif</option></select></label>
+      <button id="replay">Replay startup</button>
+    </div>
+    <div class="stat-card">
+      <h2>Backup</h2>
+      <p>Games and records stay on this device. Export a copy before switching devices.</p>
+      <button id="export-save">Export JSON backup</button>
+      <label class="import">Restore backup <input type="file" accept=".json,application/json" id="import-save"></label>
+    </div>
+    <div class="stat-card">
+      <h2>Game and records</h2>
+      <button id="new-game">New game</button>
+      <button id="reset-season">Reset season</button>
+      <button id="clear-history">Clear history</button>
+      <button id="reset-all" class="danger">Reset everything</button>
+    </div>
+  </section>
+  <div class="grille" aria-hidden="true"></div>
+  <button id="menu-shade" aria-label="Close menu" hidden tabindex="-1"></button>
+  <button id="side-menu" aria-expanded="false" aria-controls="device-menu"><span>Menu</span></button>
+  <nav id="device-menu" aria-label="Device menu" hidden>
+    <button data-page="game"><svg class="icon game-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 6q0-2 2-2h14q2 0 2 2v12q0 2-2 2H5q-2 0-2-2zM6 12h4m-2-2v4m6-2h4"/></svg><span>Game</span></button>
+    <button data-page="giant"><svg class="icon giant-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 8l5-5h8l5 5-9 13zM3 8h18M8 3l-1 5 5 13 5-13-1-5M7 8l5-5 5 5"/></svg><span>Giant</span></button>
+    <button data-page="season"><svg class="icon season-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M7 3h10v6a5 5 0 01-10 0zM7 5H3v2a4 4 0 004 4m10-6h4v2a4 4 0 01-4 4m-5 3v6m-4 1h8"/></svg><span>Stats</span></button>
+    <button data-page="history"><svg class="icon history-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 10a9 9 0 119 11M3 4v6h6m3-3v5l4 2"/></svg><span>History</span></button>
+    <button data-page="settings"><svg class="icon settings-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 6h5m4 0h9M3 12h11m4 0h3M3 18h3m4 0h11M8 6a2 2 0 104 0 2 2 0 10-4 0M14 12a2 2 0 104 0 2 2 0 10-4 0M6 18a2 2 0 104 0 2 2 0 10-4 0"/></svg><span>Options</span></button>
+  </nav>
+  <p id="save-error" role="alert" hidden></p>
+  <dialog id="start-dialog" aria-labelledby="restart-title">
+    <h1 id="restart-title">New game?</h1>
+    <p id="start-detail"></p>
+    <div class="split"><button id="cancel-new" autofocus>Cancel</button><button class="primary" id="confirm-new">Start</button></div>
+  </dialog>
+  <dialog id="game-over" aria-labelledby="winner-text">
+    <div class="trophy"><svg class="icon season-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M7 3h10v6a5 5 0 01-10 0zM7 5H3v2a4 4 0 004 4m10-6h4v2a4 4 0 01-4 4m-5 3v6m-4 1h8"/></svg></div>
+    <h1 id="winner-text">Victory</h1>
+    <strong id="scoreline"></strong>
+    <p id="final-time"></p>
+    <div class="split">
+      <button id="undo-button"><svg class="icon undo-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M9 5l-6 6 6 6M3 11h11a6 6 0 016 6v2"/></svg>Undo</button>
+      <button class="primary" id="next-game-button">Next game</button>
+    </div>
+  </dialog>
+</main>
 
 <script src="startup.js"></script>
 <script src="script.js"></script>
-
 </body>
-
 </html>
