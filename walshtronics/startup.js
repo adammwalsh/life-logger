@@ -44,9 +44,11 @@ function animateWordmark() {
             const strength = smooth(380,205)*(1-smooth(1170,235));
             set(get('ribbons'),'opacity',strength);
             strokes.forEach((path,i) => {
-                const start = Math.max(x+69-i*3,edge-1);
-                const end = Math.max(start,Math.min(399,231+166*smooth(630,625))- [17,0,30][i]*(1-smooth(1080,240)));
-                const h = 25+9*i;
+                // Tuck the round caps into the slanted leg of the moving W.
+                const h = 22+11*i;
+                const anchor = x+61-i*4.2;
+                const start = anchor+Math.max(0,edge+2-anchor)*smooth(915,90);
+                const end = Math.max(start,Math.min(399,233+161*smooth(630,625))- [17,0,30][i]*(1-smooth(1080,240)));
                 set(path,'d','M'+start+' '+h+' H'+(start+(end-start)*strength));
             });
         } else {
