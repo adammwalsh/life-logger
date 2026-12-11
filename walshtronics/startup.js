@@ -1,6 +1,32 @@
+// A short rising fifth with a soft pulse-wave edge and a bright octave.
+function coinChime(audio) {
+    if (audio?.state !== 'running' || document.hidden) return;
+    const start = audio.currentTime + .005;
+    const bus = audio.createGain();
+    bus.connect(audio.destination);
+    for (const [delay, pitch, length] of [[0, 784, .12], [.095, 1174.66, .37]]) {
+        const at = start + delay;
+        for (const [type, multiple, volume] of [
+            ['triangle', 1, .105], ['square', 1, .025], ['sine', 2, .032]
+        ]) {
+            const osc = audio.createOscillator(), env = audio.createGain();
+            osc.type = type;
+            osc.frequency.setValueAtTime(pitch * multiple, at);
+            env.gain.setValueAtTime(0, at);
+            env.gain.linearRampToValueAtTime(volume, at+.004);
+            env.gain.exponentialRampToValueAtTime(volume*.48, at+.047);
+            env.gain.exponentialRampToValueAtTime(.0001, at+length);
+            osc.connect(env).connect(bus);
+            osc.start(at);
+            osc.stop(at+length+.005);
+        }
+    }
+    return () => bus.gain.setTargetAtTime(0, audio.currentTime, .005);
+}
+
 // Cast the header artwork once. The canvas paints a single complete frame
 // per refresh, with no DOM layout or SVG attribute changes during motion.
-function animateWordmark() {
+function animateWordmark(sound) {
     const get = id => document.getElementById(id);
     const boot = get('boot'), app = get('app');
     if (!boot.hidden) return;
@@ -17,7 +43,9 @@ function animateWordmark() {
     const dot = new Path2D();
     dot.arc(321.5,12.8,6.9,0,Math.PI*2);
     const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const duration = still ? 650 : 2020;
+    const duration = still ? 700 : 2800;
+    const tempo = 1.32;
+    const chimeAt = still ? 90 : 1440 * tempo;
     const colors = ['#f6bacd','#7189c9','#ffde99'];
     const clamp = x => Math.max(0,Math.min(1,x));
     const ease = u => u*u*(3-2*u);
@@ -55,19 +83,25 @@ function animateWordmark() {
         if (plus) ctx.fillRect(x-unit/2,y-2.5*unit,unit,5*unit);
     }
     function draw(time) {
-        const t = still ? 1800 : time;
+        const t = still ? 1900 : time / tempo;
         const phase = (start,end) => clamp((t-start)/(end-start));
         const soft = (a,b) => ease(phase(a,b));
         ctx.clearRect(-19,-150,433,366);
         ctx.fillStyle = '#000';
         if (t >= 1400) {
-            if (t < 1740) {
-                const left = mix(-105,415,phase(1400,1740));
-                const shine = ctx.createLinearGradient(left,0,left+84,24);
-                ['#000','#526aa0','#ffe2a4','#de9fb9','#000'].forEach((color,i)=>shine.addColorStop(i/4,color));
+            if (t < 1810) {
+                const left = mix(-127,415,phase(1400,1810));
+                const shine = ctx.createLinearGradient(left,0,left+108,32);
+                ['#000','#242d55',colors[1],colors[1],colors[2],'#fff9e6',
+                    colors[2],colors[0],colors[0],'#622f52','#000'].forEach((color,i)=>shine.addColorStop(i/10,color));
                 ctx.fillStyle = shine;
             }
             ctx.fill(w); ctx.fill(letters,'evenodd'); ctx.fill(dot);
+            if (t > 1650 && t < 1850) {
+                const flash = soft(1650,1710)*(1-soft(1710,1850));
+                glint(332,-2,3.9*flash,colors[2],true);
+                glint(345,7,1.95*flash,colors[0],true);
+            }
             return;
         }
         let [x,angle,sx,sy] = pose(t);
@@ -127,9 +161,10 @@ function animateWordmark() {
             ctx.translate(-321.5,-19.7); ctx.fill(dot); ctx.restore();
         }
     }
-    let frame, origin, settled = still;
+    let frame, origin, settled = still, chimed = false, quiet;
     function closeBoot() {
         cancelAnimationFrame(frame);
+        quiet?.();
         boot.hidden = true;
         app.inert = false;
         boot.onclick = boot.onkeydown = null;
@@ -138,7 +173,13 @@ function animateWordmark() {
         origin ??= now;
         const elapsed = now-origin;
         if (elapsed >= duration) return closeBoot();
-        if (!settled) { draw(elapsed); settled = elapsed >= 1740; }
+        if (!settled) { draw(elapsed); settled = elapsed >= 1850 * tempo; }
+        if (!chimed && elapsed >= chimeAt) {
+            chimed = true;
+            if (elapsed < chimeAt + 100) {
+                try { quiet = coinChime(sound); } catch { /* Keep animating silently. */ }
+            }
+        }
         if (elapsed > duration-110) boot.style.opacity = ease((duration-elapsed)/110);
         frame = requestAnimationFrame(tick);
     }

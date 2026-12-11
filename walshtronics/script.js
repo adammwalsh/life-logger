@@ -718,7 +718,7 @@ for (const [id,key,fallback] of [['screen-look','screenLook','butter'],['digit-f
 byId('buzz-option').hidden = !navigator.vibrate;
 for (const [id,field,initial] of [
     ['show-journal','showJournal',true], ['keep-awake','keepAwake',true],
-    ['key-sounds','keySounds',false], ['vibration','vibration',true]
+    ['startup-chime','startupChime',true], ['key-sounds','keySounds',false], ['vibration','vibration',true]
 ]) {
     const toggle = byId(id);
     toggle.checked = state[field] ?? initial;
@@ -813,9 +813,23 @@ if ('serviceWorker' in navigator) {
         console.warn('Offline installation unavailable.');
     });
 }
-byId('replay').onclick = animateWordmark;
+function playStartup(event) {
+    // Unlock audio on the replay tap. Never queue a blocked launch sound.
+    let sound = null;
+    if (state.startupChime !== false && window.AudioContext) {
+        try {
+            audio ??= new AudioContext({latencyHint:'interactive'});
+            if (audio.state !== 'running' && event?.isTrusted) {
+                audio.resume().catch(() => {});
+            }
+            sound = audio;
+        } catch { /* Startup also works without audio. */ }
+    }
+    animateWordmark(sound);
+}
+byId('replay').onclick = playStartup;
 markPage();
 render();
 if (state.players.top.life <= 0 || state.players.bottom.life <= 0) showWinner();
-else animateWordmark();
+else playStartup();
 })();
