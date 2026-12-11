@@ -1,5 +1,5 @@
 const prefix = 'walshtronics-' + self.registration.scope + '-';
-const cacheName = prefix + '2026-12-11-4';
+const cacheName = prefix + '2026-12-11-5';
 const files = ['./', './index.html', './style.css', './script.js', './manifest.json',
     './startup.js', './fonts/display.woff2',
     './icon-192-maskable.png', './icon-512-maskable.png'];
