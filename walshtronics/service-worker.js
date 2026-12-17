@@ -1,9 +1,9 @@
 const prefix = 'walshtronics-' + self.registration.scope + '-';
-const cacheName = prefix + '2026-12-11-7';
+const cacheName = prefix + '2026-12-17-vault';
 const files = ['./', './index.html', './style.css', './script.js', './manifest.json',
-    './walsh-180.png', './walsh-192.png', './walsh-512.png',
+    './vault-180.png', './vault-192.png', './vault-512.png',
     './startup.js', './fonts/display.woff2',
-    './icon-192-maskable.png', './icon-512-maskable.png'];
+    './vault-192-maskable.png', './vault-512-maskable.png'];
 self.addEventListener('install', event => {
     event.waitUntil(caches.open(cacheName).then(cache => cache.addAll(files.map(path => new Request(path, { cache: 'reload' })))).then(() => self.skipWaiting()));
 });
